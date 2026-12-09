@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 124" role="img" aria-label="Professional Guessers">
+  <defs>
+    <linearGradient id="steel" x1="0" y1="0" x2="0.7" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.46" stop-color="#e9e5de"/>
+      <stop offset="1" stop-color="#b9b3aa"/>
+    </linearGradient>
+    <linearGradient id="blood" x1="0" y1="0" x2="0.2" y2="1">
+      <stop offset="0" stop-color="#ff3434"/>
+      <stop offset="0.55" stop-color="#e01818"/>
+      <stop offset="1" stop-color="#8e0f0f"/>
+    </linearGradient>
+  </defs>
+
+  <!-- crown -->
+  <g transform="translate(20 2)">
+    <path d="M3 33 10 5l19 17L42 0l13 22 19-17 7 28Z" fill="url(#blood)"/>
+    <rect x="3" y="33" width="65" height="6" fill="url(#blood)"/>
+    <circle cx="10" cy="3" r="4" fill="url(#blood)"/>
+    <circle cx="42" cy="0" r="5" fill="url(#blood)"/>
+    <circle cx="74" cy="3" r="4" fill="url(#blood)"/>
+  </g>
+
+  <!-- P -->
+  <path d="M14 54h53c27 0 44 16 44 40s-17 40-44 40H40v22H14Zm26 24v32h25c11 0 17-6 17-16s-6-16-17-16Z" fill="url(#steel)"/>
+  <!-- G with slash -->
+  <path d="M186 86v-8h-16v8h-14v22h30v10h-30v24h47v-22h-17v-10h17V86Z" fill="url(#blood)"/>
+  <path d="M156 74l46-8 4 9-46 8Z" fill="url(#blood)" opacity="0.9"/>
+
+  <!-- underline accents -->
+  <path d="M12 162h104" stroke="#ffffff" stroke-width="2" opacity="0.55"/>
+  <path d="M132 162h78" stroke="#e01818" stroke-width="2"/>
+  <path d="M216 162h40" stroke="#e01818" stroke-width="2" opacity="0.6"/>
+</svg>
