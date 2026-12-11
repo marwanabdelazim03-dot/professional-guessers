@@ -41,7 +41,7 @@ export function ScrollRail() {
   if (pathname !== "/") return null;
 
   return (
-    <div className="pointer-events-none fixed right-5 top-1/2 z-40 hidden -translate-y-1/2 2xl:block">
+    <nav aria-label="Page sections" className="pointer-events-none fixed right-5 top-1/2 z-40 hidden -translate-y-1/2 2xl:block">
       <div className="flex flex-col items-end gap-3">
         {SECTIONS.map((s) => (
           <a
@@ -74,6 +74,6 @@ export function ScrollRail() {
           />
         </div>
       </div>
-    </div>
+    </nav>
   );
 }

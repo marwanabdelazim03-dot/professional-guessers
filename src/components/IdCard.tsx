@@ -118,7 +118,17 @@ const STATUS_LABEL: Record<string, string> = {
 /* ------------------------------------------------------------------ */
 /*  A. DIGITAL WEBSITE ID                                             */
 /* ------------------------------------------------------------------ */
-export function IdCard({ member, compact = false }: { member: CardMember; compact?: boolean }) {
+export function IdCard({
+  member,
+  compact = false,
+  headingLevel = 3,
+}: {
+  member: CardMember;
+  compact?: boolean;
+  /** Use 2 when the card sits directly under the page title (h1). */
+  headingLevel?: 2 | 3;
+}) {
+  const Heading = headingLevel === 2 ? "h2" : "h3";
   const domains = (member.domains ?? []).slice(0, 4);
   const retired = member.status === "retired";
   const accent = retired ? "#9ca3ad" : member.accent || "#ff2d2d";
@@ -174,9 +184,9 @@ export function IdCard({ member, compact = false }: { member: CardMember; compac
 
           <div className="min-w-0 flex-1 pt-1">
             <div className="mono text-[8px] tracked text-steel">MEMBER</div>
-            <h3 className="mt-1 truncate text-[19px] font-semibold leading-tight text-bone">
+            <Heading className="mt-1 truncate text-[19px] font-semibold leading-tight text-bone">
               {member.realName}
-            </h3>
+            </Heading>
             <div className="mono mt-1 truncate text-[11px]" style={{ color: accent }}>
               @{member.handle}
             </div>

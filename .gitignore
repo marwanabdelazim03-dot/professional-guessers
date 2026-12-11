@@ -6,3 +6,4 @@ node_modules
 *.log
 migration-logs/
 serviceAccount*.json
+tsconfig.tsbuildinfo

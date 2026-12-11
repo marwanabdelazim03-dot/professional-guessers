@@ -174,7 +174,7 @@ export default async function MemberProfilePage({
                 <span>DIGITAL MEMBERSHIP ID</span>
                 <span className="text-blood">PG://ID</span>
               </div>
-              <IdCard member={member} />
+              <IdCard member={member} headingLevel={2} />
               <div className="mono mt-3 flex items-center justify-between border border-line bg-panel/40 px-3 py-2.5 text-[8px] tracked text-steel">
                 <span>PHYSICAL BADGE AVAILABLE</span>
                 <Link

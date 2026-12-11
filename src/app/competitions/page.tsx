@@ -84,7 +84,7 @@ export default async function CompetitionsPage() {
         <div className="mt-8 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {competitions.map((c, i) => (
             <Reveal key={c.id} delay={i * 50}>
-              <CompetitionCard competition={c} />
+              <CompetitionCard competition={c} headingLevel={2} />
             </Reveal>
           ))}
         </div>

@@ -113,7 +113,7 @@ export function AdminDashboard({
         <div className="mono mb-3 flex items-center gap-2 text-[8px] tracked text-steel">
           <span className="led" /> CONSOLE ACTIVE
         </div>
-        <nav className="border border-line">
+        <nav aria-label="Admin sections" className="border border-line">
           {NAV.map((n) => (
             <button
               key={n.key}
@@ -185,7 +185,7 @@ export function AdminDashboard({
               ))}
             </div>
             <div className="border border-line bg-coal p-5">
-              <h3 className="text-[14px] font-semibold text-bone">Recent applications</h3>
+              <h2 className="text-[14px] font-semibold text-bone">Recent applications</h2>
               <div className="mt-3 divide-y divide-line">
                 {applications.slice(0, 5).map((a) => (
                   <button
@@ -659,9 +659,9 @@ function MemberManager({
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="border border-line bg-coal p-4 sm:p-5">
-      <h3 className="mono mb-3 border-b border-line pb-2 text-[9px] tracked text-blood">
+      <h2 className="mono mb-3 border-b border-line pb-2 text-[9px] tracked text-blood">
         {title.toUpperCase()}
-      </h3>
+      </h2>
       <div className="grid gap-3 sm:grid-cols-2">{children}</div>
     </section>
   );
@@ -733,7 +733,7 @@ function DomainManager({
   return (
     <div className="space-y-5">
       <div className="border border-line bg-coal p-4 sm:p-5">
-        <h3 className="mono text-[9px] tracked text-blood">ADD TECHNICAL DOMAIN</h3>
+        <h2 className="mono text-[9px] tracked text-blood">ADD TECHNICAL DOMAIN</h2>
         <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_1.6fr_auto]">
           <input className={input} placeholder="Domain label" value={label} onChange={(e) => setLabel(e.target.value)} />
           <input className={input} placeholder="Short description (optional)" value={description} onChange={(e) => setDescription(e.target.value)} />
@@ -833,7 +833,7 @@ function ContentManager({
     <div className="space-y-5">
       <div className="border border-line bg-coal p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="mono text-[9px] tracked text-blood">CORE METRICS & LABELS</h3>
+          <h2 className="mono text-[9px] tracked text-blood">CORE METRICS & LABELS</h2>
           <div className="flex gap-2">
             <button type="button" onClick={() => reset("stats")} className={btn}>RESET</button>
             <button type="button" onClick={() => save("stats")} disabled={busy === "stats"} className={btnPrimary}>
@@ -867,7 +867,7 @@ function ContentManager({
 
       <div className="border border-line bg-coal p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="mono text-[9px] tracked text-blood">BRANDING & HEADLINE</h3>
+          <h2 className="mono text-[9px] tracked text-blood">BRANDING & HEADLINE</h2>
           <div className="flex gap-2">
             <button type="button" onClick={() => reset("branding")} className={btn}>RESET</button>
             <button type="button" onClick={() => save("branding")} disabled={busy === "branding"} className={btnPrimary}>
@@ -903,7 +903,7 @@ function ContentManager({
 
       <div className="border border-line bg-coal p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="mono text-[9px] tracked text-blood">SECTION COPY</h3>
+          <h2 className="mono text-[9px] tracked text-blood">SECTION COPY</h2>
           <div className="flex gap-2">
             <button type="button" onClick={() => reset("sections")} className={btn}>RESET</button>
             <button type="button" onClick={() => save("sections")} disabled={busy === "sections"} className={btnPrimary}>
@@ -987,7 +987,7 @@ function TimelineManager({
   return (
     <div className="space-y-5">
       <div className="border border-line bg-coal p-4 sm:p-5">
-        <h3 className="mono text-[9px] tracked text-blood">ADD HISTORY ENTRY</h3>
+        <h2 className="mono text-[9px] tracked text-blood">ADD HISTORY ENTRY</h2>
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
           <input className={input} placeholder="Year" value={form.year} onChange={(e) => setForm({ ...form, year: e.target.value })} />
           <input className={input} placeholder="Title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />

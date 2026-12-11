@@ -116,7 +116,7 @@ export function SiteHeader({ logoPath }: { logoPath: string }) {
             CAIRO / EGYPT
           </div>
 
-          <nav className="ml-auto hidden items-center gap-1 lg:flex">
+          <nav aria-label="Primary" className="ml-auto hidden items-center gap-1 lg:flex">
             {LINKS.slice(0, 5).map((l) => (
               <Link
                 key={l.href}

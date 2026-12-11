@@ -107,7 +107,7 @@ export function VerifyConsole({ initialCode = "" }: { initialCode?: string }) {
       {/* card column */}
       <div>
         {result && result.ok ? (
-          <IdCard member={result.member} />
+          <IdCard member={result.member} headingLevel={2} />
         ) : (
           <div className="hud-corners relative overflow-hidden border border-line bg-panel/40">
             <div className="absolute inset-0 grid-bg opacity-50" />

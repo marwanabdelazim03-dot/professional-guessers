@@ -1,7 +1,7 @@
 # PROJECT_PROGRESS
 
 ## Current phase
-**PHASE 3 — Functional Integrity: COMPLETE, TESTED OFFLINE (mocked Firebase). Phases 1–2 remain NOT VERIFIED against real Firebase.** (Phase 1 text below is kept unchanged as history; later sections supersede its 'Remaining issues'.)
+**PHASE 4 — UI/UX & Reliability: COMPLETE for what can be checked without a browser (TESTED OFFLINE). Real Firebase: NOT VERIFIED.** (Phase 1 text below is kept unchanged as history; later sections supersede its 'Remaining issues'.)
 Code, migration tooling, rules and indexes are done and tested offline. No Firebase credentials were available, so nothing has run against real Firestore / Auth / Storage. Per the master instructions this is **not** claimed as "fully operational" until the steps under *Required external configuration* are done and `npm run migrate:pg -- --apply` verifies clean.
 
 ## Phase 0 verification (done first)
@@ -99,3 +99,17 @@ No script-src CSP (needs nonce middleware; would need live Google-sign-in testin
 tsc clean; lint 5 pre-existing only; `npm run test:all` = 63 + 17 pass (incl. real-PostgreSQL migration test); `next build` OK.
 ## Status
 All of the above: TESTED OFFLINE (mocked Firebase; pages via react-dom/server, not a browser). Real Firestore/Auth/Storage: NOT VERIFIED.
+
+
+---
+# PHASE 4 — UI/UX and reliability (start commit: 0987818)
+## Found and fixed
+- **Content invisible without JavaScript** (`.reveal` started at opacity 0 until hydration + IntersectionObserver). Hidden start state now only under `@media (scripting: enabled)`; animation unchanged for normal visitors. (Test: `tests/render/pages.test.ts`.)
+- **Accessibility (axe-core over jsdom, full RootLayout+page document, 14 routes):** unlabeled duplicate `<nav>` landmarks (admin sections / primary / page-section rail now labelled; ScrollRail is a `nav`), skipped heading levels h1→h3 on /members, /competitions, member profile, verify and the whole admin console (now h2; `headingLevel` prop on IdCard/CompetitionCard). Result: 0 violations on all 14 pages.
+## Checked, no change needed
+All tables sit in `overflow-x-auto` wrappers; fixed widths are `max-w-*`; `prefers-reduced-motion` and `:focus-visible` styles exist; viewport handled by Next defaults; no `dangerouslySetInnerHTML`; every page except home has its own metadata (tested).
+## Status
+- TESTED OFFLINE: axe rules (excluding colour-contrast and `document-title`, which need a real browser / Next metadata), landmarks, headings, no-JS visibility.
+- NOT VERIFIED: actual rendering on desktop/tablet/mobile viewports, colour contrast, keyboard flow in a browser, visual regressions. No browser is available in this environment; the responsive review above is static (class/CSS inspection). Animations were left as designed (identity preserved; no redesign).
+## Gate
+tsc clean · lint 5 pre-existing react-hooks errors (unchanged from baseline) · `test:all` 63 + 33 pass (incl. real-PostgreSQL migration test) · `next build` OK.

@@ -20,9 +20,9 @@ function MemberCard({ member }: { member: MemberWithDomains }) {
       <div className="flex items-start gap-4">
         <Avatar member={member} className="h-16 w-16 shrink-0" />
         <div className="min-w-0 flex-1">
-          <h3 className="truncate text-[16px] font-semibold leading-tight text-bone">
+          <h2 className="truncate text-[16px] font-semibold leading-tight text-bone">
             {member.realName}
-          </h3>
+          </h2>
           <div className="mono mt-1 truncate text-[11px] text-blood">@{member.handle}</div>
           <div className="mono mt-2 flex flex-wrap items-center gap-2 text-[8px] tracked text-steel">
             <span

@@ -64,7 +64,7 @@ export function AdminTeam({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
-        <h3 className="mono text-[9px] tracked text-blood">OFFICIAL TEAM PROFILE</h3>
+        <h2 className="mono text-[9px] tracked text-blood">OFFICIAL TEAM PROFILE</h2>
         <button type="button" className={btnPrimary} disabled={busy} onClick={save}>
           {busy ? "SAVING…" : "SAVE TEAM PROFILE"}
         </button>

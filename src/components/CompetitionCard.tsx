@@ -16,8 +16,16 @@ export function VerificationBadge({ value }: { value: string }) {
   );
 }
 
-export function CompetitionCard({ competition: c }: { competition: CompetitionView }) {
+export function CompetitionCard({
+  competition: c,
+  headingLevel = 3,
+}: {
+  competition: CompetitionView;
+  /** Use 2 when the card list sits directly under the page title (h1). */
+  headingLevel?: 2 | 3;
+}) {
   const rate = solveRate(c);
+  const Heading = headingLevel === 2 ? "h2" : "h3";
   const pct = percentile(c);
   const href = `/competitions/${c.slug ?? c.id}`;
   const hasStats = c.teamScore != null || c.solvedCount != null || c.placement;
@@ -30,9 +38,9 @@ export function CompetitionCard({ competition: c }: { competition: CompetitionVi
             <span className="text-blood">{c.year}</span>
             {c.organizer && <span>· {c.organizer}</span>}
           </div>
-          <h3 className="mt-1.5 text-[15px] font-semibold leading-snug text-bone">
+          <Heading className="mt-1.5 text-[15px] font-semibold leading-snug text-bone">
             <Link href={href} className="hover:text-white">{c.name}</Link>
-          </h3>
+          </Heading>
           {c.competitionType && (
             <div className="mono mt-1 text-[8px] tracked text-steel">
               {c.competitionType.toUpperCase()}

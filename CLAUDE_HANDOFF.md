@@ -45,3 +45,6 @@ Live Firebase verification + data cutover (user), then Phases 2–9 as in the ma
 
 ## Phase 3 additions
 Tests: `npm test` (mocked, react-server condition) and `npm run test:render` (page SSR, no react-server condition; `server-only` is mocked in `tests/helpers/env.ts`); `npm run test:all` runs both (set `TEST_DATABASE_URL` + `TZ=UTC` for the real-PostgreSQL migration test). Client components import `safeFetch as fetch` from `@/lib/api-client`.
+
+## Phase 4 additions
+`tests/render/a11y.test.ts` (axe over jsdom, needs `axe-core`, `jsdom` dev deps; mocks `next/navigation` and `globals.css`). Heading levels: cards take `headingLevel={2}` when directly under the page h1. `.reveal` hidden state lives under `@media (scripting: enabled)` — do not reintroduce a bare `.reveal { opacity: 0 }`.

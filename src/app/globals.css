@@ -453,14 +453,20 @@ body::before {
   animation: spinslow 26s linear infinite;
 }
 
+/* The hidden start state only applies when scripting is enabled: without JS (or in
+   browsers that cannot report it) content stays visible instead of being stuck at opacity 0. */
 .reveal {
-  opacity: 0;
-  transform: translateY(20px);
-  filter: blur(4px);
   transition:
     opacity 0.75s cubic-bezier(0.22, 1, 0.36, 1),
     transform 0.75s cubic-bezier(0.22, 1, 0.36, 1),
     filter 0.75s ease;
+}
+@media (scripting: enabled) {
+  .reveal:not(.is-in) {
+    opacity: 0;
+    transform: translateY(20px);
+    filter: blur(4px);
+  }
 }
 .reveal.is-in {
   opacity: 1;

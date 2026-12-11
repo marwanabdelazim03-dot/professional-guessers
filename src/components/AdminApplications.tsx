@@ -161,7 +161,7 @@ export function AdminApplications({
                 <div className="mono text-[8px] tracked text-blood">
                   PG-APP-{String(opened.id).padStart(4, "0")}
                 </div>
-                <h3 className="mt-1 text-[16px] font-semibold text-bone">{opened.fullName}</h3>
+                <h2 className="mt-1 text-[16px] font-semibold text-bone">{opened.fullName}</h2>
                 <div className="mono mt-1 text-[9px] text-ash">
                   @{opened.handle || "—"} · {opened.email}
                 </div>

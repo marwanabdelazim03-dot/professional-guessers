@@ -72,7 +72,7 @@ export function AdminUsers({ onNotice }: { onNotice: (m: string) => void }) {
   return (
     <div className="space-y-5">
       <section className="border border-line bg-coal p-4">
-        <h3 className="mono text-[9px] tracked text-blood">ADMIN BOOTSTRAP ALLOWLIST</h3>
+        <h2 className="mono text-[9px] tracked text-blood">ADMIN BOOTSTRAP ALLOWLIST</h2>
         <p className="mono mt-2 text-[8px] leading-relaxed tracked text-steel">
           THESE ADDRESSES RECEIVE THE ADMIN ROLE SERVER-SIDE, ONLY AFTER GOOGLE
           CONFIRMS THE EMAIL IS VERIFIED. THEY CANNOT BE DEMOTED OR DELETED HERE.

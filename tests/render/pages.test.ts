@@ -127,3 +127,30 @@ test("account page reflects session state", async () => {
   fake.ctx.cookies = { pg_session: signIn("ADMIN") };
   assert.match(await render(acct), /admin-uid@example\.com/);
 });
+
+test("no-JS safety: the hidden .reveal start state is only applied when scripting is enabled", async () => {
+  const { readFileSync } = await import("node:fs");
+  const css = readFileSync("src/app/globals.css", "utf8");
+  // A bare `.reveal { opacity: 0 }` would make content invisible without JavaScript.
+  const bare = css.match(/(^|\n)\.reveal\s*\{[^}]*opacity:\s*0/);
+  assert.equal(bare, null, "bare .reveal rule hides content without JS");
+  assert.match(css, /@media \(scripting: enabled\)\s*\{\s*\.reveal:not\(\.is-in\)\s*\{[^}]*opacity:\s*0/);
+});
+
+test("every page except the home page declares its own metadata title and description", async () => {
+  const { readdirSync, readFileSync, statSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const pages: string[] = [];
+  const walk = (d: string) => {
+    for (const f of readdirSync(d)) {
+      const p = join(d, f);
+      if (statSync(p).isDirectory()) { if (f !== "api") walk(p); }
+      else if (f === "page.tsx") pages.push(p);
+    }
+  };
+  walk("src/app");
+  const missing = pages.filter((p) => p !== "src/app/page.tsx" && !/export const metadata|generateMetadata/.test(readFileSync(p, "utf8")));
+  assert.deepEqual([...missing], [], "pages without metadata");
+  const layout = readFileSync("src/app/layout.tsx", "utf8");
+  assert.match(layout, /default:\s*"Professional Guessers/); // fallback title for pages that do not set one
+});

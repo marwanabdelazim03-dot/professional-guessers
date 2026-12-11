@@ -173,9 +173,9 @@ export function AdminCompetitions({
             <div className="mono text-[8px] tracked text-blood">
               {editingId ? `EDITING #${editingId}` : "NEW COMPETITION"}
             </div>
-            <h3 className="mt-1 text-[16px] font-semibold text-bone">
+            <h2 className="mt-1 text-[16px] font-semibold text-bone">
               {draft.name || "Untitled competition"}
-            </h3>
+            </h2>
           </div>
           <div className="flex gap-2">
             <button type="button" className={btn} onClick={() => { setDraft(null); setEditingId(null); }}>CANCEL</button>
