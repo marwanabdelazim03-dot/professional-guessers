@@ -1,7 +1,7 @@
 # PROJECT_PROGRESS
 
 ## Current phase
-**PHASE 1 — Firebase Migration: IMPLEMENTED, NOT YET VERIFIED LIVE.**
+**PHASE 2 — Security Hardening: COMPLETE, TESTED OFFLINE (mocked Firebase). Phase 1 remains NOT VERIFIED against real Firebase.** (Phase 1 text below is kept unchanged as history; later sections supersede its 'Remaining issues'.)
 Code, migration tooling, rules and indexes are done and tested offline. No Firebase credentials were available, so nothing has run against real Firestore / Auth / Storage. Per the master instructions this is **not** claimed as "fully operational" until the steps under *Required external configuration* are done and `npm run migrate:pg -- --apply` verifies clean.
 
 ## Phase 0 verification (done first)
@@ -53,3 +53,36 @@ PHASE 2 — Security and Administrator System (**needs your approval**; do not s
 2. `npm run migrate:pg -- --apply`, then `npm run migrate:pg -- --verify` (must report VERIFIED).
 3. `npm run dev`, sign in with Google using an allowlisted admin email, click through members, competitions, admin console, application form, an image upload.
 4. Report problems (or approve) → then approve Phase 2.
+
+
+---
+# PHASE 2 — Security hardening (start commit: 847f173)
+Note: a prior session left uncommitted Phase 2 work in the tree; it was reviewed, kept, completed and committed here (nothing discarded).
+
+## Fixed
+| Issue | Fix | Status |
+|---|---|---|
+| `?scope=all` on /api/competitions and /api/content | server-side `requireAdmin`; query tricks tested | TESTED OFFLINE |
+| **Found in this review:** `GET /api/timeline` returned drafts/hidden entries to anyone | public gets published+visible, minimal fields; admin gets all | TESTED OFFLINE |
+| **Found:** `GET /api/domains` returned unlisted domains + counts incl. hidden members; public pages (members filter, join form, member tags) showed unlisted domains | public view filters; admin editor keeps full tags (no assignment loss on save) | TESTED OFFLINE |
+| Passcode / `PG_DEV_ADMIN` / hardcoded secret | removed entirely (`/api/auth` route deleted, no env override); admin = verified Firebase session + ADMIN role + verified email | TESTED OFFLINE |
+| Rate limiting (in-memory, spoofable XFF) | Firestore-backed fixed window shared across instances + in-memory shed tier + per-instance fallback; trusted-proxy-hop IP; central `LIMITS` table (login, apply, verify, upload, admin) | TESTED OFFLINE |
+| Public member data | `publicMember/publicCompetition` minimisation; unlisted members/competitions 404 for public (API and pages, `visibleOnly`) | TESTED OFFLINE |
+| CSRF | Sec-Fetch-Site/Origin check on all mutating + login routes; SameSite=Lax; `__Host-` cookie in production | TESTED OFFLINE |
+| XSS / URLs | `safeUrl` allow-list (http/https/relative) on write and read | TESTED OFFLINE |
+| Uploads | admin-only, rate limited, magic-byte check, SVG/wrong type/oversize rejected | TESTED OFFLINE |
+| Session | 7-day session cookie, revocation checked, invalid/expired/revoked rejected | TESTED OFFLINE |
+| Seeding on public requests | disabled in production unless `PG_AUTO_SEED=1`; use `npm run seed` | TESTED OFFLINE |
+| Audit log | every authorised admin call → `auditLogs` (uid, email, action, hashed IP) | TESTED OFFLINE |
+| Security headers | nosniff, frame DENY, referrer, permissions-policy, COOP same-origin-allow-popups, HSTS (prod), `no-store` on /api | build-verified |
+
+## Dependencies
+`npm audit --omit=dev`: 12 advisories, all inside Firebase SDK trees (@grpc/grpc-js server-side features, uuid buffer variant). **Not reachable by this app** (client uses only firebase/app + firebase/auth; admin uses Firestore gRPC *client*). Upgrading (`firebase@13`, `firebase-admin@14`) clears them but pulls packages requiring **Node >= 24.12**; tried, tests passed, **reverted** because it was not testable against real Firebase and would force Node 24 in deployment. Revisit when deploying on Node 24.
+
+## Tests
+Mocked-Firebase suite (`tests/security.test.ts`, `tests/public-leaks.test.ts`, fake Firestore/Auth/Storage in `tests/helpers`): authz on every admin endpoint, scope bypass, dev bypass absence, CSRF, audit, sessions, sign-in role assignment, rate limit (429/Retry-After, forged XFF, shared state, fallback), data minimisation, URL filtering, upload validation, rules text checks. Plus 21 migration tests (15 offline + 5 against real PostgreSQL 16 + 1 gate). **Total 47/47.** tsc clean; lint 5 pre-existing errors only; `next build` OK.
+
+## Still NOT VERIFIED (needs real project)
+Real Firestore/Auth/Storage behaviour, rules and indexes, TTL policy on `rateLimits.expiresAt` (declared in firestore.indexes.json; if the CLI rejects it run `gcloud firestore fields ttls update expiresAt --collection-group=rateLimits --enable-ttl`), Google popup under the new COOP header.
+## Remaining (Phase 2)
+No script-src CSP (needs nonce middleware; would need live Google-sign-in testing). Real names/links of listed members remain public by design until Phase 3 privacy settings.

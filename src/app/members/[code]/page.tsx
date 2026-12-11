@@ -1,3 +1,4 @@
+import { visibleOnly } from "@/lib/visibility";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -14,7 +15,7 @@ export async function generateMetadata({
   params: Promise<{ code: string }>;
 }): Promise<Metadata> {
   const { code } = await params;
-  const member = await getMemberProfile(decodeURIComponent(code));
+  const member = await visibleOnly(getMemberProfile(decodeURIComponent(code)));
   return {
     title: member ? `${member.realName} (@${member.handle})` : "Member not found",
     description: member
@@ -45,7 +46,7 @@ export default async function MemberProfilePage({
   params: Promise<{ code: string }>;
 }) {
   const { code } = await params;
-  const member = await getMemberProfile(decodeURIComponent(code));
+  const member = await visibleOnly(getMemberProfile(decodeURIComponent(code)));
   if (!member) notFound();
 
   const [all, competitions] = await Promise.all([

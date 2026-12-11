@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { requireAdmin } from "@/lib/admin";
+import { isAdmin, requireAdmin } from "@/lib/admin";
+import { publicCompetition } from "@/lib/public";
 import { deleteCompetition, getCompetition, updateCompetition } from "@/lib/competitions";
 import {
   competitionPayload,
@@ -22,13 +23,14 @@ async function resolveId(raw: string) {
 export async function GET(_req: Request, ctx: Ctx) {
   const { id } = await ctx.params;
   const competition = await getCompetition(decodeURIComponent(id));
-  if (!competition) {
+  const admin = competition && !competition.visible ? await isAdmin() : false;
+  if (!competition || (!competition.visible && !admin)) {
     return NextResponse.json(
       { ok: false, message: "Competition not found." },
       { status: 404 },
     );
   }
-  return NextResponse.json({ ok: true, competition });
+  return NextResponse.json({ ok: true, competition: admin ? competition : publicCompetition(competition) });
 }
 
 export async function PATCH(req: Request, ctx: Ctx) {

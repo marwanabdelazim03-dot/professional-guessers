@@ -7,8 +7,10 @@ import { firestore } from "@/lib/firebase/admin";
 import { C, revive } from "@/lib/firebase/store";
 import type { User } from "@/lib/models";
 
-export const SESSION_COOKIE = "pg_session";
-const SESSION_DAYS = 14; // Firebase session cookies allow at most 14 days.
+/** `__Host-` prefix (production): Secure, Path=/, no Domain — cannot be set by sibling subdomains. */
+export const SESSION_COOKIE =
+  process.env.NODE_ENV === "production" ? "__Host-pg_session" : "pg_session";
+const SESSION_DAYS = 7; // Firebase allows up to 14; shorter limits stolen-cookie exposure.
 const RECENT_SIGNIN_MS = 5 * 60 * 1000;
 
 /** Presence-only status of the Firebase auth configuration (never values). */

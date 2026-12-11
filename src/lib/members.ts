@@ -10,6 +10,7 @@ import type {
   TimelineEntry,
 } from "@/lib/models";
 import { ensureSeeded } from "@/db/seed";
+import { safeUrl } from "@/lib/url";
 
 export type MemberView = Omit<Member, "joinedAt" | "retiredAt" | "createdAt"> & {
   joinedAt: string;
@@ -22,6 +23,11 @@ const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
 export function toView(m: Member): MemberView {
   return {
     ...m,
+    // Defence in depth: legacy rows may hold non-http(s) links.
+    linkedin: safeUrl(m.linkedin),
+    github: safeUrl(m.github),
+    writeupsUrl: safeUrl(m.writeupsUrl),
+    avatarUrl: safeUrl(m.avatarUrl),
     domainSlugs: m.domainSlugs ?? [],
     joinedAt: iso(m.joinedAt) ?? new Date().toISOString(),
     retiredAt: iso(m.retiredAt),
@@ -75,10 +81,12 @@ async function domainIndex(): Promise<Map<string, Domain>> {
   return new Map(snap.docs.map((d) => [d.data().slug as string, revive<Domain>(d.data())]));
 }
 
-function tagsFor(m: Pick<Member, "domainSlugs">, idx: Map<string, Domain>) {
+function tagsFor(m: Pick<Member, "domainSlugs">, idx: Map<string, Domain>, includeHidden = false) {
   return (m.domainSlugs ?? [])
     .map((s) => idx.get(s))
     .filter((d): d is Domain => Boolean(d))
+    // Unlisted domains are admin-only; the admin editor needs them to avoid dropping assignments.
+    .filter((d) => includeHidden || d.visible !== false)
     .sort((a, b) => a.sortOrder - b.sortOrder)
     .map((d) => ({ id: d.id, slug: d.slug, label: d.label }));
 }
@@ -90,7 +98,7 @@ export async function listMemberCards(opts?: {
   includeHidden?: boolean;
 }): Promise<MemberWithDomains[]> {
   const [rows, idx] = await Promise.all([loadMembers(opts), domainIndex()]);
-  return rows.map((m) => ({ ...toView(m), domains: tagsFor(m, idx) }));
+  return rows.map((m) => ({ ...toView(m), domains: tagsFor(m, idx, Boolean(opts?.includeHidden)) }));
 }
 
 export type MemberProfile = MemberWithDomains & {
@@ -112,7 +120,10 @@ export async function getMemberProfile(code: string): Promise<MemberProfile | nu
   return {
     ...member,
     domains: tagsFor(member, idx),
-    links: linkSnap.docs.map((d) => revive<MemberLink>(d.data())).sort(byOrderThenId),
+    links: linkSnap.docs
+      .map((d) => revive<MemberLink>(d.data()))
+      .filter((l) => safeUrl(l.url))
+      .sort(byOrderThenId),
     achievements: achSnap.docs
       .map((d) => revive<MemberAchievement>(d.data()))
       .sort(byOrderThenId),

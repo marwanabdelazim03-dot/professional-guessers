@@ -19,7 +19,7 @@ export default async function MembersPage({
   searchParams: Promise<{ tab?: string; domain?: string }>;
 }) {
   const sp = await searchParams;
-  const [members, domains] = await Promise.all([listMemberCards(), listDomains()]);
+  const [members, domains] = await Promise.all([listMemberCards(), listDomains({ publicOnly: true })]);
   const initialTab = sp?.tab === "retired" ? "retired" : "active";
   const active = members.filter((m) => m.status !== "retired").length;
   const retired = members.filter((m) => m.status === "retired").length;

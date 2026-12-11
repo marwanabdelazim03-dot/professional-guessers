@@ -28,8 +28,6 @@ export function LoginPanel({
   googleConfigured: boolean;
 }) {
   const [session, setSession] = useState<Session | null>(null);
-  const [passcode, setPasscode] = useState("");
-  const [passcodeError, setPasscodeError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const load = async () => {
@@ -55,28 +53,8 @@ export function LoginPanel({
     setBusy(false);
   };
 
-  const passcodeLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    setPasscodeError(null);
-    const res = await fetch("/api/auth", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ passcode }),
-    });
-    if (res.ok) {
-      await load();
-      setPasscode("");
-    } else {
-      const d = await res.json().catch(() => ({}));
-      setPasscodeError(d.message || "Sign-in failed.");
-    }
-    setBusy(false);
-  };
-
   const signOut = async () => {
     await fetch("/api/auth/session", { method: "DELETE" });
-    await fetch("/api/auth", { method: "DELETE" });
     await load();
   };
 
@@ -155,37 +133,12 @@ export function LoginPanel({
                 <span className="mono text-bone">NEXT_PUBLIC_FIREBASE_*</span> variables and
                 enable the Google provider in Firebase Authentication.
               </p>
-              <Link href="/setup/firebase" className="mono mt-3 inline-block text-[9px] tracked text-blood hover:underline">
+              {process.env.NODE_ENV !== "production" && (<Link href="/setup/firebase" className="mono mt-3 inline-block text-[9px] tracked text-blood hover:underline">
                 VIEW SETUP REQUIREMENTS →
-              </Link>
+              </Link>)}
             </div>
           )}
 
-          <div className="mono my-5 flex items-center gap-3 text-[8px] tracked text-steel">
-            <span className="h-px flex-1 bg-line" />
-            EXISTING METHOD
-            <span className="h-px flex-1 bg-line" />
-          </div>
-
-          <form onSubmit={passcodeLogin}>
-            <label className="mono block text-[8px] tracked text-steel">
-              TEAM PASSCODE
-            </label>
-            <input
-              type="password"
-              value={passcode}
-              onChange={(e) => setPasscode(e.target.value)}
-              placeholder="••••••••"
-              autoComplete="current-password"
-              className="mt-1.5 w-full border border-line bg-ink/60 px-3 py-2.5 text-[13px] text-bone placeholder:text-steel focus:border-blood/60 focus:outline-none"
-            />
-            {passcodeError && (
-              <p className="mono mt-2 text-[9px] text-hot">{passcodeError}</p>
-            )}
-            <button type="submit" disabled={busy} className="btn-signal mt-3 w-full">
-              {busy ? "CHECKING…" : "CONTINUE WITH PASSCODE"}
-            </button>
-          </form>
         </div>
       )}
 

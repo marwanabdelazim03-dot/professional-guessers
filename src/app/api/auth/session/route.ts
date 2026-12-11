@@ -9,8 +9,9 @@ import {
   sessionCookieOptions,
   SESSION_COOKIE,
 } from "@/lib/auth";
-import { isAdmin, ADMIN_COOKIE } from "@/lib/admin";
-import { clientKey, rateLimit } from "@/lib/validation";
+import { isAdmin } from "@/lib/admin";
+import { LIMITS, rateLimit, tooMany } from "@/lib/rate-limit";
+import { clientIp, isSameOrigin } from "@/lib/security";
 
 export const dynamic = "force-dynamic";
 
@@ -26,13 +27,11 @@ export async function GET() {
 
 /** Sign in: verify a Firebase ID token and set the server session cookie. */
 export async function POST(req: Request) {
-  const limit = rateLimit(`session:${clientKey(req)}`, 20, 10 * 60 * 1000);
-  if (!limit.ok) {
-    return NextResponse.json(
-      { ok: false, message: "rate_limited" },
-      { status: 429, headers: { "Retry-After": String(limit.retryAfter) } },
-    );
+  if (!isSameOrigin(req.headers)) {
+    return NextResponse.json({ ok: false, message: "invalid_response" }, { status: 403 });
   }
+  const limit = await rateLimit(`login:${clientIp(req.headers)}`, LIMITS.login.limit, LIMITS.login.windowMs);
+  if (!limit.ok) return tooMany(limit, "rate_limited");
   if (!firebaseAuthStatus().configured) {
     return NextResponse.json(
       { ok: false, message: "google_not_configured" },
@@ -56,11 +55,13 @@ export async function POST(req: Request) {
 }
 
 /** Sign out of both the account session and any legacy passcode session. */
-export async function DELETE() {
+export async function DELETE(req: Request) {
+  if (!isSameOrigin(req.headers)) {
+    return NextResponse.json({ ok: false, message: "Cross-site request refused." }, { status: 403 });
+  }
   const jar = await cookies();
   await destroySession(jar.get(SESSION_COOKIE)?.value);
   const res = NextResponse.json({ ok: true });
   res.cookies.set(SESSION_COOKIE, "", { path: "/", maxAge: 0 });
-  res.cookies.set(ADMIN_COOKIE, "", { path: "/", maxAge: 0 });
   return res;
 }

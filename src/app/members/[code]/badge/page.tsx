@@ -1,3 +1,4 @@
+import { visibleOnly } from "@/lib/visibility";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -18,7 +19,7 @@ export default async function BadgePage({
   params: Promise<{ code: string }>;
 }) {
   const { code } = await params;
-  const member = await getMemberProfile(decodeURIComponent(code));
+  const member = await visibleOnly(getMemberProfile(decodeURIComponent(code)));
   if (!member) notFound();
 
   return (

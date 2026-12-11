@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireAdmin } from "@/lib/admin";
+import { isAdmin, requireAdmin } from "@/lib/admin";
 import {
   createDomain,
   DuplicateSlug,
@@ -11,10 +11,19 @@ import {
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const [rows, counts] = await Promise.all([listDomains(), memberCountByDomain()]);
+  // Unlisted domains and exact member counts are admin-only.
+  const admin = await isAdmin();
+  const opts = { publicOnly: !admin };
+  const [rows, counts] = await Promise.all([listDomains(opts), memberCountByDomain(opts)]);
   return NextResponse.json({
     ok: true,
-    domains: rows.map((d) => ({ ...d, memberCount: counts[d.id] ?? 0 })),
+    domains: rows.map((d) => {
+      const withCount = { ...d, memberCount: counts[d.id] ?? 0 };
+      if (admin) return withCount;
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { visible, createdAt, ...pub } = withCount;
+      return pub;
+    }),
   });
 }
 

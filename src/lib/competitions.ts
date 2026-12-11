@@ -7,6 +7,15 @@ import type {
   CompetitionResult,
 } from "@/lib/models";
 import { ensureSeeded } from "@/db/seed";
+import { safeUrl } from "@/lib/url";
+
+/** Defence in depth: drop non-http(s) links that may exist in legacy data. */
+const cleanComp = <T extends Competition>(c: T): T => ({
+  ...c,
+  resultsUrl: safeUrl(c.resultsUrl),
+  logoUrl: safeUrl(c.logoUrl),
+  certificateUrl: safeUrl(c.certificateUrl),
+});
 
 export type CompetitionView = Competition & {
   results: CompetitionResult[];
@@ -61,7 +70,7 @@ export async function listCompetitionViews(opts?: {
   let q: FirebaseFirestore.Query = compCol();
   if (opts?.publicOnly) q = q.where("visible", "==", true);
   const compSnap = await q.orderBy("sortOrder").limit(MAX_LIST).get();
-  const rows = compSnap.docs.map((d) => revive<Competition>(d.data())).sort(bySortThenId);
+  const rows = compSnap.docs.map((d) => cleanComp(revive<Competition>(d.data()))).sort(bySortThenId);
   if (!rows.length) return [];
 
   const [resSnap, chSnap] = await Promise.all([
@@ -71,6 +80,7 @@ export async function listCompetitionViews(opts?: {
   const results = resSnap.docs.map((d) => revive<CompetitionResult>(d.data())).sort(bySortThenId);
   const challenges = chSnap.docs
     .map((d) => revive<CompetitionChallenge>(d.data()))
+    .map((c) => ({ ...c, writeupUrl: safeUrl(c.writeupUrl) }))
     .sort(bySortThenId);
 
   return rows.map((c) => ({
@@ -98,10 +108,10 @@ export async function getCompetition(slugOrId: string): Promise<CompetitionView 
   await ensureSeeded();
   const key = slugOrId.trim();
   const bySlug = await compCol().where("slug", "==", key).limit(1).get();
-  if (!bySlug.empty) return attach(revive<Competition>(bySlug.docs[0].data()));
+  if (!bySlug.empty) return attach(cleanComp(revive<Competition>(bySlug.docs[0].data())));
   if (/^\d+$/.test(key)) {
     const snap = await compCol().doc(key).get();
-    if (snap.exists) return attach(revive<Competition>(snap.data()));
+    if (snap.exists) return attach(cleanComp(revive<Competition>(snap.data())));
   }
   return null;
 }

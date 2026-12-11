@@ -16,11 +16,13 @@ export function slugify(input: string) {
     .slice(0, 60);
 }
 
-export async function listDomains(): Promise<Domain[]> {
+/** `publicOnly` hides unlisted domains (everything the public site renders). */
+export async function listDomains(opts?: { publicOnly?: boolean }): Promise<Domain[]> {
   await ensureSeeded();
   const snap = await domainsCol().orderBy("sortOrder").limit(MAX_LIST).get();
   return snap.docs
     .map((d) => revive<Domain>(d.data()))
+    .filter((d) => !opts?.publicOnly || d.visible !== false)
     .sort((a, b) => a.sortOrder - b.sortOrder || a.label.localeCompare(b.label));
 }
 
@@ -78,14 +80,16 @@ export async function setMemberDomains(memberCode: string, slugs: string[]) {
   await firestore().collection(C.members).doc(memberCode).update({ domainSlugs: clean });
 }
 
-export async function memberCountByDomain(): Promise<Record<number, number>> {
+export async function memberCountByDomain(opts?: { publicOnly?: boolean }): Promise<Record<number, number>> {
   await ensureSeeded();
   const [domains, members] = await Promise.all([
-    listDomains(),
-    firestore().collection(C.members).select("domainSlugs").limit(MAX_LIST).get(),
+    listDomains(opts),
+    firestore().collection(C.members).select("domainSlugs", "visible").limit(MAX_LIST).get(),
   ]);
   const bySlug = new Map<string, number>();
   for (const m of members.docs) {
+    // Public counts must not reveal how many unlisted members exist.
+    if (opts?.publicOnly && m.data().visible !== true) continue;
     for (const s of (m.data().domainSlugs as string[] | undefined) ?? []) {
       bySlug.set(s, (bySlug.get(s) ?? 0) + 1);
     }

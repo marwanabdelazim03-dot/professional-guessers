@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { AdminDashboard } from "@/components/AdminDashboard";
 import { PageHeader } from "@/components/PageHeader";
-import { adminSecurityDescriptor } from "@/lib/admin";
 import { listApplications } from "@/lib/applications";
 import { listDomains } from "@/lib/domains";
 import { listCompetitionViews } from "@/lib/competitions";
@@ -19,17 +18,28 @@ export const metadata: Metadata = {
 };
 
 export default async function AdminPage() {
-  const [members, domains, competitions, settings, timeline, apps, team, authed] =
-    await Promise.all([
-      listMemberCards({ includeHidden: true }),
-      listDomains(),
-      listCompetitionViews(),
-      getSiteSettings(),
-      getAllTimeline(),
-      listApplications().then((r) => r.rows),
-      getTeamProfile(),
-      isAdmin(),
-    ]);
+  // Authorise BEFORE reading anything: unauthenticated visitors must not
+  // receive members, applications or settings in the page payload.
+  const authed = await isAdmin();
+  const [members, domains, competitions, settings, timeline, apps, team] = authed
+    ? await Promise.all([
+        listMemberCards({ includeHidden: true }),
+        listDomains(),
+        listCompetitionViews(),
+        getSiteSettings(),
+        getAllTimeline(),
+        listApplications().then((r) => r.rows),
+        getTeamProfile(),
+      ])
+    : await Promise.all([
+        Promise.resolve([]),
+        Promise.resolve([]),
+        Promise.resolve([]),
+        getSiteSettings(),
+        Promise.resolve([]),
+        Promise.resolve([]),
+        getTeamProfile(),
+      ]);
 
   return (
     <>
@@ -39,7 +49,7 @@ export default async function AdminPage() {
         title={<>Management console.</>}
         description="Members, technical domains, identification, competitions and recruitment applications. Every change is written to the database and reflected on the public site."
         meta={[
-          process.env.PG_ADMIN_PASSCODE ? "ACCESS: PROTECTED" : "ACCESS: DEVELOPMENT",
+          authed ? "ACCESS: ADMIN SESSION" : "ACCESS: SIGN-IN REQUIRED",
           `${members.length} MEMBERS`,
           `${apps.length} APPLICATIONS`,
         ]}
@@ -54,8 +64,6 @@ export default async function AdminPage() {
           initialTimeline={timeline}
           initialTeam={team}
           initiallyAuthed={authed}
-          passcodeSet={Boolean(process.env.PG_ADMIN_PASSCODE)}
-          security={adminSecurityDescriptor()}
         />
       </div>
     </>

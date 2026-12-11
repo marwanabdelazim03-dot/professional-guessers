@@ -26,6 +26,16 @@ let done = false;
 
 export function ensureSeeded(): Promise<void> {
   if (done) return Promise.resolve();
+  // Production never writes to the database as a side effect of a public
+  // request. Bootstrap explicitly with `npm run seed` (or opt in: PG_AUTO_SEED=1).
+  if (process.env.NODE_ENV === "production" && process.env.PG_AUTO_SEED !== "1") {
+    return Promise.resolve();
+  }
+  return runSeed();
+}
+
+/** Explicit, idempotent bootstrap (used by `npm run seed`). */
+export function runSeed(): Promise<void> {
   if (!inFlight) {
     inFlight = run()
       .then(() => {

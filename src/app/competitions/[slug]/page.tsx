@@ -1,3 +1,4 @@
+import { visibleOnly } from "@/lib/visibility";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -19,7 +20,7 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const c = await getCompetition(decodeURIComponent(slug));
+  const c = await visibleOnly(getCompetition(decodeURIComponent(slug)));
   return {
     title: c ? c.name : "Competition not found",
     description: c
@@ -34,7 +35,7 @@ export default async function CompetitionDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const c = await getCompetition(decodeURIComponent(slug));
+  const c = await visibleOnly(getCompetition(decodeURIComponent(slug)));
   if (!c || !c.visible) notFound();
 
   const rate = solveRate(c);

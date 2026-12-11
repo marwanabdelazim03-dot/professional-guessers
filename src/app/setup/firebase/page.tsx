@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { PageHeader } from "@/components/PageHeader";
 import { Reveal } from "@/components/ui";
+import { notFound } from "next/navigation";
 import { firebaseAuthStatus } from "@/lib/auth";
+import { isAdmin } from "@/lib/admin";
 
 export const dynamic = "force-dynamic";
 
@@ -10,7 +12,9 @@ export const metadata: Metadata = {
   description: "Configuration required to enable Firebase and Continue with Google.",
 };
 
-export default function FirebaseSetupPage() {
+export default async function FirebaseSetupPage() {
+  // Configuration status is for operators: hidden in production unless an admin is signed in.
+  if (process.env.NODE_ENV === "production" && !(await isAdmin())) notFound();
   const status = firebaseAuthStatus();
   const rows = [
     ["FIREBASE_PROJECT_ID", status.admin.projectIdPresent, "Firebase project id (server)"],

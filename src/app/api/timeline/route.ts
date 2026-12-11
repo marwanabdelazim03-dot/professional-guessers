@@ -1,11 +1,23 @@
 import { NextResponse } from "next/server";
-import { requireAdmin } from "@/lib/admin";
-import { createTimelineEntry, getAllTimeline } from "@/lib/members";
+import { isAdmin, requireAdmin } from "@/lib/admin";
+import { createTimelineEntry, getAllTimeline, getTimeline } from "@/lib/members";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  return NextResponse.json({ ok: true, entries: await getAllTimeline() });
+  // Drafts and hidden entries are admin-only; the public sees published ones.
+  if (await isAdmin()) {
+    return NextResponse.json({ ok: true, entries: await getAllTimeline() });
+  }
+  const entries = (await getTimeline()).map((e) => ({
+    id: e.id,
+    year: e.year,
+    title: e.title,
+    description: e.description,
+    codeSnippet: e.codeSnippet,
+    sortOrder: e.sortOrder,
+  }));
+  return NextResponse.json({ ok: true, entries });
 }
 
 export async function POST(req: Request) {

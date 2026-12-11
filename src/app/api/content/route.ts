@@ -17,6 +17,11 @@ export const dynamic = "force-dynamic";
 export async function GET(req: Request) {
   const url = new URL(req.url);
   const all = url.searchParams.get("scope") === "all";
+  // Unpublished timeline entries are admin-only; the check is server-side.
+  if (all) {
+    const denied = await requireAdmin("content.listAll");
+    if (denied) return denied;
+  }
   const [settings, timeline, published] = await Promise.all([
     getSiteSettings(),
     all ? getAllTimeline() : Promise.resolve([]),

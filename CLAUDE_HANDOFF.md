@@ -1,7 +1,7 @@
 # CLAUDE_HANDOFF — Professional Guessers Platform
 
 ## Status
-Phases: 0 done. 1 implemented, awaiting live Firebase verification (see PROJECT_PROGRESS.md). 2–9 pending. **Never start a phase without the user's explicit approval.** User is on Claude free tier: small focused changes, concise output.
+Phases: 0 done. 1 implemented (NOT VERIFIED live). 2 done (TESTED OFFLINE). User has now authorised autonomous continuation through all justified phases + a final audit (see PROJECT_PROGRESS.md). User is on Claude free tier: small focused changes, concise output.
 
 ## Architecture
 Next.js 16 (App Router) + React 19 + Tailwind 4. Backend = Firebase: Auth (Google), Firestore, Storage, Admin SDK server-side only. All reads/writes go through Next.js routes/server components using the Admin SDK; Firestore/Storage rules are an extra layer (deny client writes).
@@ -34,3 +34,11 @@ See PROJECT_PROGRESS.md → Remaining issues (esp. unverified live; Phase 2 secu
 
 ## Pending
 Live Firebase verification + data cutover (user), then Phases 2–9 as in the master instructions.
+
+
+## Phase 2 additions
+- Auth boundary: `src/lib/admin.ts` (`isAdmin`, `requireAdmin(action)` = CSRF → 401 → 403 → rate limit → audit log). No passcodes/dev bypasses exist; `.env.example` has no admin secrets.
+- `src/lib/{security,rate-limit,visibility,public,url}.ts`; rate limits in `LIMITS`; Firestore collections `rateLimits` (TTL on `expiresAt`), `auditLogs`. Env: `PG_PUBLIC_ORIGIN`, `PG_TRUSTED_PROXY_HOPS`, `PG_BEHIND_CLOUDFLARE`, `PG_AUTO_SEED`.
+- Public vs admin data: public APIs/pages use `publicMember/publicCompetition`, `visibleOnly`, `listDomains({publicOnly})`, `getTimeline()`; admin gets full records via `isAdmin()`.
+- Tests: `npm test` (`--conditions=react-server`, mocked Firebase in `tests/helpers`; mocked ≠ real integration).
+- Node: keep Node 22; SDK major upgrades require Node >= 24.12 (see dependency note).

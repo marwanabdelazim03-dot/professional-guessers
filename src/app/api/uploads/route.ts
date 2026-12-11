@@ -1,6 +1,8 @@
 import { randomBytes } from "crypto";
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin";
+import { currentUser } from "@/lib/auth";
+import { LIMITS, rateLimit, tooMany } from "@/lib/rate-limit";
 import { adminBucket, storageBucketName } from "@/lib/firebase/admin";
 
 export const dynamic = "force-dynamic";
@@ -23,6 +25,9 @@ function sniff(buf: Buffer): string | null {
 export async function POST(req: Request) {
   const denied = await requireAdmin("uploads.create");
   if (denied) return denied;
+  const actor = await currentUser();
+  const rl = await rateLimit(`upload:${actor?.id ?? "unknown"}`, LIMITS.upload.limit, LIMITS.upload.windowMs);
+  if (!rl.ok) return tooMany(rl);
   const bucketName = storageBucketName();
   if (!bucketName) {
     return NextResponse.json(

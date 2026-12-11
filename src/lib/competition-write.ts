@@ -3,6 +3,7 @@ import { firestore } from "@/lib/firebase/admin";
 import { C, MAX_LIST, nextIds } from "@/lib/firebase/store";
 import { listCompetitions, slugify } from "@/lib/domains";
 import { clean } from "@/lib/validation";
+import { safeUrl } from "@/lib/url";
 
 const VERIFICATION = ["VERIFIED", "UNVERIFIED", "PARTICIPATION"];
 
@@ -42,9 +43,9 @@ export function competitionPayload(body: Record<string, unknown>, partial = fals
   put("finalsLocation", textOrNull(body.finalsLocation, 160));
   put("finalsInstitution", textOrNull(body.finalsInstitution, 200));
   put("finalsAttended", textOrNull(body.finalsAttended, 24));
-  put("resultsUrl", textOrNull(body.resultsUrl, 600));
-  put("logoUrl", textOrNull(body.logoUrl, 600));
-  put("certificateUrl", textOrNull(body.certificateUrl, 600));
+  put("resultsUrl", safeUrl(body.resultsUrl));
+  put("logoUrl", safeUrl(body.logoUrl));
+  put("certificateUrl", safeUrl(body.certificateUrl));
   put("verificationNote", textOrNull(body.verificationNote, 2000));
   put("notes", textOrNull(body.notes, 4000));
   put("sortOrder", intOrNull(body.sortOrder) ?? 0);
@@ -127,7 +128,7 @@ export async function replaceChallenges(competitionId: number, rows: unknown[]) 
       category: clean(c.category, 60) || null,
       points: clean(c.points, 24) || null,
       solverHandle: clean(c.solverHandle, 80) || null,
-      writeupUrl: clean(c.writeupUrl, 600) || null,
+      writeupUrl: safeUrl(c.writeupUrl),
       sortOrder: order++,
     });
   }

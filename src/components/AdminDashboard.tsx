@@ -60,8 +60,6 @@ export function AdminDashboard({
   initialSettings,
   initialTimeline,
   initialTeam,
-  passcodeSet,
-  security,
   initiallyAuthed,
 }: {
   initialMembers: MemberWithDomains[];
@@ -71,15 +69,10 @@ export function AdminDashboard({
   initialSettings: SiteSettings;
   initialTimeline: TimelineEntry[];
   initialTeam: TeamProfile;
-  passcodeSet: boolean;
-  security: { rateLimitEnabled: boolean; mfaEnabled: boolean; rolesConfigured: boolean };
   initiallyAuthed: boolean;
 }) {
-  // Server-resolved authorisation: an ADMIN account session, a valid passcode
-  // session, or explicit development mode.
+  // Server-resolved authorisation: a verified Google session with the ADMIN role.
   const [authed, setAuthed] = useState(initiallyAuthed);
-  const [passcode, setPasscode] = useState("");
-  const [authError, setAuthError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("overview");
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -89,21 +82,6 @@ export function AdminDashboard({
   const [applications] = useState(initialApplications);
   const [settings, setSettings] = useState(initialSettings);
   const [timeline, setTimeline] = useState(initialTimeline);
-
-  const login = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setAuthError(null);
-    const res = await fetch("/api/auth", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ passcode }),
-    });
-    if (res.ok) setAuthed(true);
-    else {
-      const d = await res.json().catch(() => ({}));
-      setAuthError(d.message || "Rejected.");
-    }
-  };
 
   if (!authed) {
     return (
@@ -115,37 +93,12 @@ export function AdminDashboard({
         <p className="mt-2 text-[13px] leading-relaxed text-ash">
           The control room manages members, domains, competitions and applications.
         </p>
-        {!passcodeSet && (
-          <div className="mono mt-5 border border-amber/40 bg-amber/[0.05] p-3 text-[9px] leading-relaxed tracked text-amber">
-            DEV MODE — NO PG_ADMIN_PASSCODE SET. THIS CONSOLE IS OPEN LOCALLY.
-          </div>
-        )}
         <a href="/login" className="mono mt-5 flex w-full items-center justify-center gap-2 border border-line bg-bone px-4 py-3 text-[11px] font-medium text-ink transition-opacity hover:opacity-90">
           CONTINUE WITH GOOGLE / SIGN IN
         </a>
-        <div className="mono my-4 flex items-center gap-3 text-[8px] tracked text-steel">
-          <span className="h-px flex-1 bg-line" /> OR TEAM PASSCODE <span className="h-px flex-1 bg-line" />
-        </div>
-        <form onSubmit={login}>
-          <label className={label}>PASSCODE</label>
-          <input
-            type="password"
-            value={passcode}
-            onChange={(e) => setPasscode(e.target.value)}
-            className={`${input} mt-2`}
-            placeholder="••••••••"
-            autoComplete="current-password"
-          />
-          {authError && <p className="mono mt-2 text-[9px] text-hot">{authError}</p>}
-          <button type="submit" className={`${btnPrimary} mt-4 w-full`}>
-            UNLOCK CONSOLE
-          </button>
-        </form>
-        <div className="mono mt-5 flex flex-wrap gap-x-4 gap-y-1 border-t border-line pt-4 text-[8px] tracked text-steel">
-          <span>PASSCODE {passcodeSet ? "ON" : "DEV"}</span>
-          <span>MFA {security.mfaEnabled ? "ON" : "OFF"}</span>
-          <span>RATE LIMIT {security.rateLimitEnabled ? "ON" : "OFF"}</span>
-        </div>
+        <p className="mono mt-4 text-[8px] leading-relaxed tracked text-steel">
+          ACCESS REQUIRES A GOOGLE-VERIFIED ADMINISTRATOR ACCOUNT. THERE IS NO PASSCODE.
+        </p>
       </div>
     );
   }
@@ -189,7 +142,7 @@ export function AdminDashboard({
           <button
             type="button"
             onClick={async () => {
-              await fetch("/api/auth", { method: "DELETE" });
+              await fetch("/api/auth/session", { method: "DELETE" });
               setAuthed(false);
             }}
             className="mono block w-full border border-line px-3 py-2 text-left text-[8px] tracked text-steel hover:text-hot"

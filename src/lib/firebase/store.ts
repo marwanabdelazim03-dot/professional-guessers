@@ -27,6 +27,7 @@ export const MAX_LIST = 500;
 /** Convert Timestamps (recursively) to JS Dates so views keep their shape. */
 export function revive<T>(value: unknown): T {
   if (value instanceof Timestamp) return value.toDate() as unknown as T;
+  if (value instanceof Date) return value as unknown as T;
   if (Array.isArray(value)) return value.map((v) => revive(v)) as unknown as T;
   if (value && typeof value === "object") {
     const out: Record<string, unknown> = {};

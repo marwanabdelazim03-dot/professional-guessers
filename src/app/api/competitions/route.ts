@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { publicCompetition } from "@/lib/public";
 import { requireAdmin } from "@/lib/admin";
 import { createCompetition, listCompetitionViews } from "@/lib/competitions";
 import {
@@ -10,11 +11,14 @@ import {
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
-  const publicOnly = new URL(req.url).searchParams.get("scope") !== "all";
-  return NextResponse.json({
-    ok: true,
-    competitions: await listCompetitionViews({ publicOnly }),
-  });
+  // `scope=all` (hidden/unpublished records) is an admin-only view, enforced here.
+  if (new URL(req.url).searchParams.get("scope") === "all") {
+    const denied = await requireAdmin("competitions.listAll");
+    if (denied) return denied;
+    return NextResponse.json({ ok: true, competitions: await listCompetitionViews() });
+  }
+  const rows = await listCompetitionViews({ publicOnly: true });
+  return NextResponse.json({ ok: true, competitions: rows.map(publicCompetition) });
 }
 
 export async function POST(req: Request) {

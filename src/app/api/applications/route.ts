@@ -1,18 +1,16 @@
 import { NextResponse } from "next/server";
-import { isAdmin } from "@/lib/admin";
+import { requireAdmin } from "@/lib/admin";
 import { createApplication, listApplications } from "@/lib/applications";
-import { clientKey, rateLimit, validateApplication } from "@/lib/validation";
+import { LIMITS, rateLimit, tooMany } from "@/lib/rate-limit";
+import { clientIp, isSameOrigin } from "@/lib/security";
+import { validateApplication } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
 
 /** Applications are private: only admins may list them (paginated). */
 export async function GET(req: Request) {
-  if (!(await isAdmin())) {
-    return NextResponse.json(
-      { ok: false, message: "Admin authorisation required." },
-      { status: 401 },
-    );
-  }
+  const denied = await requireAdmin("applications.list");
+  if (denied) return denied;
   const url = new URL(req.url);
   const { rows, nextCursor } = await listApplications({
     cursor: url.searchParams.get("cursor"),
@@ -21,13 +19,12 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const ip = clientKey(req);
-  const limit = rateLimit(`apply:${ip}`, 3, 10 * 60 * 1000);
+  if (!isSameOrigin(req.headers)) {
+    return NextResponse.json({ ok: false, message: "Cross-site request refused." }, { status: 403 });
+  }
+  const limit = await rateLimit(`apply:${clientIp(req.headers)}`, LIMITS.apply.limit, LIMITS.apply.windowMs);
   if (!limit.ok) {
-    return NextResponse.json(
-      { ok: false, message: `Too many submissions. Try again in ${limit.retryAfter}s.` },
-      { status: 429, headers: { "Retry-After": String(limit.retryAfter) } },
-    );
+    return tooMany(limit, `Too many submissions. Try again in ${limit.retryAfter}s.`);
   }
 
   const body = await req.json().catch(() => ({}));

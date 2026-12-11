@@ -8,8 +8,9 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "migrate:pg": "tsx scripts/migrate-pg-to-firestore.ts",
-    "test": "tsx --test tests/*.test.ts",
-    "firebase:deploy:rules": "firebase deploy --only firestore:rules,firestore:indexes,storage"
+    "test": "tsx --conditions=react-server --experimental-test-module-mocks --test tests/*.test.ts",
+    "firebase:deploy:rules": "firebase deploy --only firestore:rules,firestore:indexes,storage",
+    "seed": "tsx --conditions=react-server scripts/seed.ts"
   },
   "dependencies": {
     "@types/qrcode": "^1.5.6",

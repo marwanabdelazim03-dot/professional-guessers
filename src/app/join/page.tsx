@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 };
 
 export default async function JoinPage() {
-  const domains = await listDomains();
+  const domains = await listDomains({ publicOnly: true });
 
   return (
     <>

@@ -1,3 +1,4 @@
+import { safeUrl } from "@/lib/url";
 export type FieldErrors = Record<string, string>;
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
@@ -95,38 +96,10 @@ export function validateApplication(raw: unknown): {
   if (data.motivation.length < 40)
     errors.motivation = "Tell us a little more (at least 40 characters).";
   for (const key of ["github", "linkedin", "portfolio", "writeupsUrl"] as const) {
-    if (data[key] && !URL_RE.test(data[key])) {
+    if (data[key] && !(URL_RE.test(data[key]) && safeUrl(data[key], 300))) {
       errors[key] = "Enter a full URL starting with http:// or https://.";
     }
   }
 
   return { data, errors };
-}
-
-/* ------------------------------------------------------------------ */
-/*  Simple in-memory rate limiter (per instance).                      */
-/* ------------------------------------------------------------------ */
-const buckets = new Map<string, { count: number; reset: number }>();
-
-export function rateLimit(key: string, limit: number, windowMs: number) {
-  const now = Date.now();
-  const entry = buckets.get(key);
-  if (!entry || entry.reset < now) {
-    buckets.set(key, { count: 1, reset: now + windowMs });
-    return { ok: true, remaining: limit - 1, retryAfter: 0 };
-  }
-  entry.count += 1;
-  if (entry.count > limit) {
-    return {
-      ok: false,
-      remaining: 0,
-      retryAfter: Math.ceil((entry.reset - now) / 1000),
-    };
-  }
-  return { ok: true, remaining: limit - entry.count, retryAfter: 0 };
-}
-
-export function clientKey(req: Request) {
-  const fwd = req.headers.get("x-forwarded-for") ?? "";
-  return fwd.split(",")[0]?.trim() || req.headers.get("x-real-ip") || "local";
 }

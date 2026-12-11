@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { generateCode } from "@/db/seed";
 import { createMember, DuplicateError, getMemberByCode, listMembers } from "@/lib/members";
 import { requireAdmin } from "@/lib/admin";
+import { publicMember } from "@/lib/public";
+import { safeUrl } from "@/lib/url";
 import { MEMBER_DEFAULTS } from "@/lib/firebase/defaults";
 
 export const dynamic = "force-dynamic";
@@ -14,7 +16,7 @@ export async function GET(req: Request) {
     status: status === "active" || status === "retired" ? status : undefined,
     query: q,
   });
-  return NextResponse.json({ ok: true, members: rows });
+  return NextResponse.json({ ok: true, members: rows.map(publicMember) });
 }
 
 async function uniqueCode(): Promise<string> {
@@ -30,9 +32,9 @@ export async function POST(req: Request) {
   if (denied) return denied;
 
   const body = await req.json().catch(() => ({}));
-  const handle = String(body?.handle ?? "").trim();
-  const realName = String(body?.realName ?? "").trim();
-  const role = String(body?.role ?? "MISC").trim();
+  const handle = String(body?.handle ?? "").trim().slice(0, 40);
+  const realName = String(body?.realName ?? "").trim().slice(0, 120);
+  const role = String(body?.role ?? "MISC").trim().slice(0, 60);
 
   if (!handle || !realName) {
     return NextResponse.json(
@@ -54,14 +56,14 @@ export async function POST(req: Request) {
       role,
       rank: String(body?.rank ?? "OPERATOR"),
       status,
-      affiliation: body?.affiliation ? String(body.affiliation) : null,
-      quote: body?.quote ? String(body.quote) : null,
-      bio: body?.bio ? String(body.bio) : null,
+      affiliation: body?.affiliation ? String(body.affiliation).slice(0, 160) : null,
+      quote: body?.quote ? String(body.quote).slice(0, 400) : null,
+      bio: body?.bio ? String(body.bio).slice(0, 4000) : null,
       specialties: Array.isArray(body?.specialties)
         ? body.specialties.map((s: unknown) => String(s))
         : [],
-      avatarUrl: body?.avatarUrl ? String(body.avatarUrl) : null,
-      accent: String(body?.accent ?? "#FF3434"),
+      avatarUrl: safeUrl(body?.avatarUrl),
+      accent: /^#[0-9a-fA-F]{6}$/.test(String(body?.accent)) ? String(body.accent) : "#FF3434",
       flagsCaptured: Number(body?.flagsCaptured) || 0,
       solvedFlags: Math.max(0, Number(body?.solvedFlags) || 0),
       totalPoints: Math.max(0, Number(body?.totalPoints) || 0),
