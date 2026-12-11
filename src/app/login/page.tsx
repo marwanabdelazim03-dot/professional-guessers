@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { LoginPanel } from "@/components/LoginPanel";
 import { PageHeader } from "@/components/PageHeader";
-import { googleAuthStatus } from "@/lib/auth";
+import { firebaseAuthStatus } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +16,7 @@ export default async function LoginPage({
   searchParams: Promise<{ error?: string }>;
 }) {
   const sp = await searchParams;
-  const status = googleAuthStatus();
+  const status = firebaseAuthStatus();
 
   return (
     <>
@@ -25,7 +25,7 @@ export default async function LoginPage({
         label="Account access"
         title={<>Sign in to Professional Guessers.</>}
         description="Register or sign in with Google, or continue with the existing team passcode. Sessions persist until you sign out."
-        meta={[status.configured ? "GOOGLE OAUTH: READY" : "GOOGLE OAUTH: NOT CONFIGURED"]}
+        meta={[status.configured ? "FIREBASE AUTH: READY" : "FIREBASE AUTH: NOT CONFIGURED"]}
       />
       <div className="mx-auto max-w-[1360px] px-5 py-12 sm:px-8">
         <LoginPanel initialError={sp?.error} googleConfigured={status.configured} />

@@ -1,29 +1,23 @@
 import { NextResponse } from "next/server";
-import { asc, desc } from "drizzle-orm";
-import { db } from "@/db";
-import { applications } from "@/db/schema";
 import { isAdmin } from "@/lib/admin";
-import {
-  clientKey,
-  rateLimit,
-  validateApplication,
-} from "@/lib/validation";
+import { createApplication, listApplications } from "@/lib/applications";
+import { clientKey, rateLimit, validateApplication } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
 
-/** Applications are private: only admins may list them. */
-export async function GET() {
+/** Applications are private: only admins may list them (paginated). */
+export async function GET(req: Request) {
   if (!(await isAdmin())) {
     return NextResponse.json(
       { ok: false, message: "Admin authorisation required." },
       { status: 401 },
     );
   }
-  const rows = await db
-    .select()
-    .from(applications)
-    .orderBy(asc(applications.status), desc(applications.createdAt));
-  return NextResponse.json({ ok: true, applications: rows });
+  const url = new URL(req.url);
+  const { rows, nextCursor } = await listApplications({
+    cursor: url.searchParams.get("cursor"),
+  });
+  return NextResponse.json({ ok: true, applications: rows, nextCursor });
 }
 
 export async function POST(req: Request) {
@@ -31,10 +25,7 @@ export async function POST(req: Request) {
   const limit = rateLimit(`apply:${ip}`, 3, 10 * 60 * 1000);
   if (!limit.ok) {
     return NextResponse.json(
-      {
-        ok: false,
-        message: `Too many submissions. Try again in ${limit.retryAfter}s.`,
-      },
+      { ok: false, message: `Too many submissions. Try again in ${limit.retryAfter}s.` },
       { status: 429, headers: { "Retry-After": String(limit.retryAfter) } },
     );
   }
@@ -55,13 +46,9 @@ export async function POST(req: Request) {
     );
   }
 
-  const [inserted] = await db
-    .insert(applications)
-    .values({ ...data, status: "PENDING" })
-    .returning({ id: applications.id, createdAt: applications.createdAt });
-
+  const created = await createApplication(data);
   return NextResponse.json(
-    { ok: true, id: inserted.id, submittedAt: inserted.createdAt },
+    { ok: true, id: created.id, submittedAt: created.createdAt },
     { status: 201 },
   );
 }

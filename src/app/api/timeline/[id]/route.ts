@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
-import { db } from "@/db";
-import { timelineEntries } from "@/db/schema";
 import { requireAdmin } from "@/lib/admin";
+import { deleteTimelineEntry, updateTimelineEntry } from "@/lib/members";
+import type { TimelineEntry } from "@/lib/models";
 
 export const dynamic = "force-dynamic";
 
@@ -18,32 +17,18 @@ export async function PATCH(req: Request, ctx: Ctx) {
   }
 
   const body = await req.json().catch(() => ({}));
-  const patch: Record<string, unknown> = { updatedAt: new Date() };
-  for (const field of [
-    "year",
-    "title",
-    "description",
-    "codeSnippet",
-    "status",
-  ] as const) {
+  const patch: Record<string, unknown> = {};
+  for (const field of ["year", "title", "description", "codeSnippet", "status"] as const) {
     if (field in body) patch[field] = String(body[field] ?? "");
   }
   if ("sortOrder" in body) patch.sortOrder = Number(body.sortOrder) || 0;
   if ("visible" in body) patch.visible = Boolean(body.visible);
 
-  const updated = await db
-    .update(timelineEntries)
-    .set(patch)
-    .where(eq(timelineEntries.id, numericId))
-    .returning();
-
-  if (!updated.length) {
-    return NextResponse.json(
-      { ok: false, message: "Entry not found." },
-      { status: 404 },
-    );
+  const entry = await updateTimelineEntry(numericId, patch as Partial<TimelineEntry>);
+  if (!entry) {
+    return NextResponse.json({ ok: false, message: "Entry not found." }, { status: 404 });
   }
-  return NextResponse.json({ ok: true, entry: updated[0] });
+  return NextResponse.json({ ok: true, entry });
 }
 
 export async function DELETE(_req: Request, ctx: Ctx) {
@@ -54,15 +39,8 @@ export async function DELETE(_req: Request, ctx: Ctx) {
   if (!Number.isInteger(numericId)) {
     return NextResponse.json({ ok: false, message: "Invalid entry." }, { status: 400 });
   }
-  const removed = await db
-    .delete(timelineEntries)
-    .where(eq(timelineEntries.id, numericId))
-    .returning();
-  if (!removed.length) {
-    return NextResponse.json(
-      { ok: false, message: "Entry not found." },
-      { status: 404 },
-    );
+  if (!(await deleteTimelineEntry(numericId))) {
+    return NextResponse.json({ ok: false, message: "Entry not found." }, { status: 404 });
   }
   return NextResponse.json({ ok: true });
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import type { Application } from "@/db/schema";
+import type { Application } from "@/lib/models";
 
 const STATUSES = ["PENDING", "UNDER REVIEW", "ACCEPTED", "REJECTED"] as const;
 

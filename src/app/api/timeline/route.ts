@@ -1,9 +1,6 @@
 import { NextResponse } from "next/server";
-import { db } from "@/db";
-import { timelineEntries } from "@/db/schema";
 import { requireAdmin } from "@/lib/admin";
-import { getAllTimeline } from "@/lib/members";
-import { ensureSeeded } from "@/db/seed";
+import { createTimelineEntry, getAllTimeline } from "@/lib/members";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +11,6 @@ export async function GET() {
 export async function POST(req: Request) {
   const denied = await requireAdmin("timeline.create");
   if (denied) return denied;
-  await ensureSeeded();
 
   const body = await req.json().catch(() => ({}));
   const year = String(body?.year ?? "").trim();
@@ -26,18 +22,14 @@ export async function POST(req: Request) {
     );
   }
 
-  const inserted = await db
-    .insert(timelineEntries)
-    .values({
-      year,
-      title,
-      description: String(body?.description ?? ""),
-      codeSnippet: body?.codeSnippet ? String(body.codeSnippet) : null,
-      sortOrder: Number(body?.sortOrder) || 0,
-      status: body?.status === "draft" ? "draft" : "published",
-      visible: body?.visible !== false,
-    })
-    .returning();
-
-  return NextResponse.json({ ok: true, entry: inserted[0] }, { status: 201 });
+  const entry = await createTimelineEntry({
+    year,
+    title,
+    description: String(body?.description ?? ""),
+    codeSnippet: body?.codeSnippet ? String(body.codeSnippet) : null,
+    sortOrder: Number(body?.sortOrder) || 0,
+    status: body?.status === "draft" ? "draft" : "published",
+    visible: body?.visible !== false,
+  });
+  return NextResponse.json({ ok: true, entry }, { status: 201 });
 }

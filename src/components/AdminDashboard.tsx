@@ -17,7 +17,7 @@ import type {
   MemberAchievement,
   MemberLink,
   TimelineEntry,
-} from "@/db/schema";
+} from "@/lib/models";
 import type { SiteSettings } from "@/lib/site";
 
 type Tab =

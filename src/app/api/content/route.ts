@@ -1,11 +1,9 @@
 import { NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
-import { db } from "@/db";
-import { siteSettings } from "@/db/schema";
 import { requireAdmin } from "@/lib/admin";
 import { getAllTimeline, getTimeline } from "@/lib/members";
 import {
   getSiteSettings,
+  resetSiteSettings,
   getTeamProfile,
   saveSiteSettings,
   SETTING_KEYS,
@@ -13,12 +11,10 @@ import {
   TEAM_DEFAULTS,
   withDefaults,
 } from "@/lib/site";
-import { ensureSeeded } from "@/db/seed";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
-  await ensureSeeded();
   const url = new URL(req.url);
   const all = url.searchParams.get("scope") === "all";
   const [settings, timeline, published] = await Promise.all([
@@ -42,7 +38,6 @@ export async function PUT(req: Request) {
 
   const body = await req.json().catch(() => ({}));
   const key = String(body?.key ?? "");
-  await ensureSeeded();
 
   // The team profile is a separate, structured section.
   if (key === "team") {
@@ -77,11 +72,6 @@ export async function DELETE(req: Request) {
   const url = new URL(req.url);
   const key = url.searchParams.get("key") as keyof typeof SITE_SETTINGS_DEFAULTS | null;
 
-  await ensureSeeded();
-  if (key && SETTING_KEYS.includes(key)) {
-    await db.delete(siteSettings).where(eq(siteSettings.key, key));
-  } else {
-    await db.delete(siteSettings);
-  }
+  await resetSiteSettings(key && SETTING_KEYS.includes(key) ? key : undefined);
   return NextResponse.json({ ok: true, settings: await getSiteSettings() });
 }

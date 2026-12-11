@@ -1,21 +1,26 @@
 import type { Metadata } from "next";
 import { PageHeader } from "@/components/PageHeader";
 import { Reveal } from "@/components/ui";
-import { googleAuthStatus } from "@/lib/auth";
+import { firebaseAuthStatus } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Google OAuth setup",
-  description: "Configuration required to enable Continue with Google.",
+  title: "Firebase setup",
+  description: "Configuration required to enable Firebase and Continue with Google.",
 };
 
-export default function GoogleSetupPage() {
-  const status = googleAuthStatus();
+export default function FirebaseSetupPage() {
+  const status = firebaseAuthStatus();
   const rows = [
-    ["GOOGLE_CLIENT_ID", status.clientIdPresent, "OAuth 2.0 Client ID (Web application)"],
-    ["GOOGLE_CLIENT_SECRET", status.clientSecretPresent, "OAuth client secret — server-side only"],
-    ["PG_PUBLIC_ORIGIN", status.originPresent, "Absolute public origin, e.g. https://example.com"],
+    ["FIREBASE_PROJECT_ID", status.admin.projectIdPresent, "Firebase project id (server)"],
+    ["FIREBASE_CLIENT_EMAIL", status.admin.clientEmailPresent, "Service account email (server only)"],
+    ["FIREBASE_PRIVATE_KEY", status.admin.privateKeyPresent, "Service account private key (server only, never in the browser)"],
+    ["NEXT_PUBLIC_FIREBASE_API_KEY", status.client.apiKeyPresent, "Web app API key (public)"],
+    ["NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN", status.client.authDomainPresent, "<project>.firebaseapp.com"],
+    ["NEXT_PUBLIC_FIREBASE_PROJECT_ID", status.client.projectIdPresent, "Same project id (public)"],
+    ["NEXT_PUBLIC_FIREBASE_APP_ID", status.client.appIdPresent, "Web app id (public)"],
+    ["NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET", status.client.storageBucketPresent, "Storage bucket, e.g. <project>.firebasestorage.app"],
   ] as const;
 
   return (
@@ -23,8 +28,8 @@ export default function GoogleSetupPage() {
       <PageHeader
         code="CFG"
         label="Configuration"
-        title={<>Google OAuth requirements.</>}
-        description="Google sign-in is implemented but cannot run until these values are supplied. No credentials are fabricated or stored in the repository."
+        title={<>Firebase requirements.</>}
+        description="Firebase Authentication, Firestore and Storage cannot run until these values are supplied. No credentials are fabricated or stored in the repository."
         meta={[status.configured ? "STATUS: READY" : "STATUS: AWAITING CREDENTIALS"]}
       />
       <div className="mx-auto max-w-[860px] px-5 py-12 sm:px-8">
@@ -51,19 +56,15 @@ export default function GoogleSetupPage() {
 
         <Reveal>
           <div className="mt-6 border border-line bg-coal p-6">
-            <div className="mono text-[9px] tracked text-blood">GOOGLE CLOUD CONSOLE</div>
+            <div className="mono text-[9px] tracked text-blood">FIREBASE CONSOLE</div>
             <ol className="mt-4 space-y-3 text-[13px] leading-relaxed text-ash">
-              <li>1. Create a project and configure the OAuth consent screen.</li>
-              <li>2. APIs &amp; Services → Credentials → Create credentials → OAuth client ID.</li>
-              <li>3. Application type: <span className="text-bone">Web application</span>.</li>
-              <li>
-                4. Authorized redirect URI:{" "}
-                <code className="mono text-bone">&lt;PG_PUBLIC_ORIGIN&gt;/api/auth/google/callback</code>
-              </li>
-              <li>5. Copy the client ID and secret into the environment variables above.</li>
-              <li>6. Restart the deployment. Scopes requested: openid, email, profile.</li>
-            </ol>
-          </div>
+              <li>1. Create a Firebase project and add a Web app (copy the NEXT_PUBLIC_* values).</li>
+              <li>2. Authentication → Sign-in method → enable <span className="text-bone">Google</span>.</li>
+              <li>3. Authentication → Settings → Authorized domains: add your production domain.</li>
+              <li>4. Build → Firestore Database → create in production mode; deploy firestore.rules and firestore.indexes.json.</li>
+              <li>5. Build → Storage → get started; deploy storage.rules.</li>
+              <li>6. Project settings → Service accounts → generate a private key and copy its three values into the server-side FIREBASE_* variables.</li>
+            </ol>       </div>
         </Reveal>
 
         <Reveal>

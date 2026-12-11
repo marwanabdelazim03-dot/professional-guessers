@@ -1,10 +1,16 @@
 import { NextResponse } from "next/server";
-import { eq, ne, and } from "drizzle-orm";
-import { db } from "@/db";
-import { adminAllowlist, users } from "@/db/schema";
 import { requireAdmin } from "@/lib/admin";
 import { currentUser } from "@/lib/auth";
 import { clean } from "@/lib/validation";
+import {
+  addAllowlist,
+  deleteUser,
+  getUser,
+  isAllowlisted,
+  listAllowlist,
+  listUsers,
+  setUserRole,
+} from "@/lib/users";
 
 export const dynamic = "force-dynamic";
 
@@ -12,10 +18,7 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const denied = await requireAdmin("users.list");
   if (denied) return denied;
-  const [rows, allow] = await Promise.all([
-    db.select().from(users),
-    db.select().from(adminAllowlist),
-  ]);
+  const [rows, allow] = await Promise.all([listUsers(), listAllowlist()]);
   return NextResponse.json({
     ok: true,
     users: rows.map((u) => ({
@@ -41,9 +44,9 @@ export async function PATCH(req: Request) {
 
   const actor = await currentUser();
   const body = await req.json().catch(() => ({}));
-  const id = Number(body?.id);
+  const id = typeof body?.id === "string" ? body.id : "";
   const role = String(body?.role ?? "").toUpperCase();
-  if (!Number.isInteger(id) || !["USER", "ADMIN"].includes(role)) {
+  if (!id || !["USER", "ADMIN"].includes(role)) {
     return NextResponse.json(
       { ok: false, message: "Invalid user or role." },
       { status: 400 },
@@ -56,41 +59,33 @@ export async function PATCH(req: Request) {
     );
   }
 
-  const target = await db.select().from(users).where(eq(users.id, id));
-  if (!target.length) {
+  const target = await getUser(id);
+  if (!target) {
     return NextResponse.json({ ok: false, message: "User not found." }, { status: 404 });
   }
-  const protectedAccount = await db
-    .select()
-    .from(adminAllowlist)
-    .where(eq(adminAllowlist.email, target[0].email));
-  if (protectedAccount.length && role !== "ADMIN") {
+  if ((await isAllowlisted(target.email)) && role !== "ADMIN") {
     return NextResponse.json(
       { ok: false, message: "Bootstrap administrators cannot be demoted." },
       { status: 403 },
     );
   }
-  if (role === "ADMIN" && !target[0].emailVerified) {
+  if (role === "ADMIN" && !target.emailVerified) {
     return NextResponse.json(
       { ok: false, message: "Only verified emails can be administrators." },
       { status: 400 },
     );
   }
 
-  const updated = await db
-    .update(users)
-    .set({ role })
-    .where(eq(users.id, id))
-    .returning({ id: users.id, role: users.role });
-  return NextResponse.json({ ok: true, user: updated[0] });
+  await setUserRole(id, role as "USER" | "ADMIN");
+  return NextResponse.json({ ok: true, user: { id, role } });
 }
 
 export async function DELETE(req: Request) {
   const denied = await requireAdmin("users.delete");
   if (denied) return denied;
   const actor = await currentUser();
-  const id = Number(new URL(req.url).searchParams.get("id"));
-  if (!Number.isInteger(id)) {
+  const id = new URL(req.url).searchParams.get("id") ?? "";
+  if (!id) {
     return NextResponse.json({ ok: false, message: "Invalid user." }, { status: 400 });
   }
   if (actor && actor.id === id) {
@@ -99,21 +94,23 @@ export async function DELETE(req: Request) {
       { status: 403 },
     );
   }
-  const target = await db.select().from(users).where(eq(users.id, id));
-  if (!target.length) {
+  const target = await getUser(id);
+  if (!target) {
     return NextResponse.json({ ok: false, message: "User not found." }, { status: 404 });
   }
-  const protectedAccount = await db
-    .select()
-    .from(adminAllowlist)
-    .where(eq(adminAllowlist.email, target[0].email));
-  if (protectedAccount.length) {
+  if (await isAllowlisted(target.email)) {
     return NextResponse.json(
       { ok: false, message: "Bootstrap administrators cannot be removed." },
       { status: 403 },
     );
   }
-  await db.delete(users).where(and(eq(users.id, id), ne(users.role, "ADMIN")));
+  if (target.role === "ADMIN") {
+    return NextResponse.json(
+      { ok: false, message: "Demote an administrator before removing the account." },
+      { status: 403 },
+    );
+  }
+  await deleteUser(id);
   return NextResponse.json({ ok: true });
 }
 
@@ -126,9 +123,6 @@ export async function POST(req: Request) {
   if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(email)) {
     return NextResponse.json({ ok: false, message: "Invalid email." }, { status: 400 });
   }
-  await db
-    .insert(adminAllowlist)
-    .values({ email, role: "ADMIN", note: clean(body?.note, 200) || null })
-    .onConflictDoNothing();
+  await addAllowlist(email, clean(body?.note, 200) || null);
   return NextResponse.json({ ok: true });
 }

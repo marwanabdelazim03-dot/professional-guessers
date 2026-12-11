@@ -1,13 +1,8 @@
-import { asc, eq } from "drizzle-orm";
-import { db } from "@/db";
-import {
-  competitionChallenges,
-  competitionResults,
-  competitions,
-  members,
-} from "@/db/schema";
+import "server-only";
+import { firestore } from "@/lib/firebase/admin";
+import { C, MAX_LIST, nextIds } from "@/lib/firebase/store";
+import { listCompetitions, slugify } from "@/lib/domains";
 import { clean } from "@/lib/validation";
-import { slugify } from "@/lib/domains";
 
 const VERIFICATION = ["VERIFIED", "UNVERIFIED", "PARTICIPATION"];
 
@@ -77,28 +72,37 @@ export function competitionPayload(body: Record<string, unknown>, partial = fals
   return out;
 }
 
-/** Replace the per-player results of a competition. */
-export async function replaceResults(
+async function replaceSub(
   competitionId: number,
-  rows: unknown[],
+  sub: "results" | "challenges",
+  docs: Record<string, unknown>[],
 ) {
-  await db
-    .delete(competitionResults)
-    .where(eq(competitionResults.competitionId, competitionId));
+  const db = firestore();
+  const col = db.collection(C.competitions).doc(String(competitionId)).collection(sub);
+  const ids = await nextIds(sub, docs.length);
+  const old = await col.limit(MAX_LIST).get();
+  const batch = db.batch();
+  old.docs.forEach((d) => batch.delete(d.ref));
+  docs.forEach((d, i) =>
+    batch.set(col.doc(String(ids[i])), { ...d, id: ids[i], competitionId }),
+  );
+  await batch.commit();
+}
+
+/** Replace the per-player results of a competition (one batched commit). */
+export async function replaceResults(competitionId: number, rows: unknown[]) {
+  const roster = await firestore().collection(C.members).select("handle", "id").limit(MAX_LIST).get();
+  const idByHandle = new Map(roster.docs.map((d) => [d.data().handle as string, d.data().id as number]));
+  const docs: Record<string, unknown>[] = [];
   let order = 1;
   for (const raw of rows.slice(0, 40)) {
     const r = (raw ?? {}) as Record<string, unknown>;
     const handle = clean(r.handle, 80);
     if (!handle) continue;
-    const member = await db
-      .select({ id: members.id })
-      .from(members)
-      .where(eq(members.handle, handle));
     const solved = Number(r.solved);
-    await db.insert(competitionResults).values({
-      competitionId,
+    docs.push({
       handle,
-      memberId: member[0]?.id ?? null,
+      memberId: idByHandle.get(handle) ?? null,
       score: clean(r.score, 40) || null,
       solved: Number.isFinite(solved) && r.solved !== "" && r.solved != null ? Math.round(solved) : null,
       individualRank: clean(r.individualRank, 32) || null,
@@ -107,23 +111,18 @@ export async function replaceResults(
       sortOrder: order++,
     });
   }
+  await replaceSub(competitionId, "results", docs);
 }
 
 /** Replace the challenge-level records of a competition. */
-export async function replaceChallenges(
-  competitionId: number,
-  rows: unknown[],
-) {
-  await db
-    .delete(competitionChallenges)
-    .where(eq(competitionChallenges.competitionId, competitionId));
+export async function replaceChallenges(competitionId: number, rows: unknown[]) {
+  const docs: Record<string, unknown>[] = [];
   let order = 1;
   for (const raw of rows.slice(0, 200)) {
     const c = (raw ?? {}) as Record<string, unknown>;
     const name = clean(c.name, 160);
     if (!name) continue;
-    await db.insert(competitionChallenges).values({
-      competitionId,
+    docs.push({
       name,
       category: clean(c.category, 60) || null,
       points: clean(c.points, 24) || null,
@@ -132,11 +131,7 @@ export async function replaceChallenges(
       sortOrder: order++,
     });
   }
+  await replaceSub(competitionId, "challenges", docs);
 }
 
-export async function competitionsOrdered() {
-  return db
-    .select()
-    .from(competitions)
-    .orderBy(asc(competitions.sortOrder), asc(competitions.id));
-}
+export const competitionsOrdered = () => listCompetitions(false);

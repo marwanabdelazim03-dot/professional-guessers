@@ -1,13 +1,6 @@
 import { NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
-import { db } from "@/db";
-import {
-  competitionChallenges,
-  competitionResults,
-  competitions,
-} from "@/db/schema";
 import { requireAdmin } from "@/lib/admin";
-import { getCompetition } from "@/lib/competitions";
+import { deleteCompetition, getCompetition, updateCompetition } from "@/lib/competitions";
 import {
   competitionPayload,
   replaceChallenges,
@@ -53,20 +46,8 @@ export async function PATCH(req: Request, ctx: Ctx) {
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   const patch = competitionPayload(body, true);
 
-  let updated;
-  if (Object.keys(patch).length > 0) {
-    updated = await db
-      .update(competitions)
-      .set(patch as never)
-      .where(eq(competitions.id, competitionId))
-      .returning();
-  } else {
-    updated = await db
-      .select()
-      .from(competitions)
-      .where(eq(competitions.id, competitionId));
-  }
-  if (!updated.length) {
+  const updated = await updateCompetition(competitionId, patch);
+  if (!updated) {
     return NextResponse.json(
       { ok: false, message: "Competition not found." },
       { status: 404 },
@@ -78,7 +59,7 @@ export async function PATCH(req: Request, ctx: Ctx) {
     await replaceChallenges(competitionId, body.challenges);
   }
 
-  return NextResponse.json({ ok: true, competition: updated[0] });
+  return NextResponse.json({ ok: true, competition: updated });
 }
 
 export async function DELETE(_req: Request, ctx: Ctx) {
@@ -92,17 +73,7 @@ export async function DELETE(_req: Request, ctx: Ctx) {
       { status: 404 },
     );
   }
-  await db
-    .delete(competitionResults)
-    .where(eq(competitionResults.competitionId, competitionId));
-  await db
-    .delete(competitionChallenges)
-    .where(eq(competitionChallenges.competitionId, competitionId));
-  const removed = await db
-    .delete(competitions)
-    .where(eq(competitions.id, competitionId))
-    .returning({ id: competitions.id });
-  if (!removed.length) {
+  if (!(await deleteCompetition(competitionId))) {
     return NextResponse.json(
       { ok: false, message: "Competition not found." },
       { status: 404 },

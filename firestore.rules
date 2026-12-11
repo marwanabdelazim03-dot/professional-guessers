@@ -1,0 +1,49 @@
+rules_version = '2';
+
+// Defence in depth only. ALL application reads/writes go through the Next.js
+// server using the Firebase Admin SDK (which bypasses these rules) after
+// server-side authorization. These rules therefore deny every client write and
+// expose only data that is already public on the website.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function isAdmin() {
+      return signedIn()
+        && request.auth.token.role == 'ADMIN'
+        && request.auth.token.email_verified == true;
+    }
+
+    // A signed-in user may read only their own account document.
+    match /users/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+    }
+
+    // Public website content (visible / published records only).
+    match /domains/{id} {
+      allow read: if resource.data.visible == true;
+    }
+    match /timeline/{id} {
+      allow read: if resource.data.visible == true && resource.data.status == 'published';
+    }
+    match /siteSettings/{key} {
+      allow read: if true;
+    }
+    match /competitions/{id} {
+      allow read: if resource.data.visible == true;
+      match /results/{rid} {
+        allow read: if get(/databases/$(database)/documents/competitions/$(id)).data.visible == true;
+      }
+      match /challenges/{cid} {
+        allow read: if get(/databases/$(database)/documents/competitions/$(id)).data.visible == true;
+      }
+    }
+
+    // members, applications, adminAllowlist, counters, meta: no public access.
+    // Verified administrators may read everything (writes stay server-only).
+    match /{document=**} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+  }
+}

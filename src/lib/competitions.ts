@@ -1,14 +1,11 @@
-import { asc, eq } from "drizzle-orm";
-import { db } from "@/db";
-import {
-  competitionChallenges,
-  competitionResults,
-  competitions,
-  members,
-  type Competition,
-  type CompetitionChallenge,
-  type CompetitionResult,
-} from "@/db/schema";
+import "server-only";
+import { firestore } from "@/lib/firebase/admin";
+import { C, MAX_LIST, nextId, deleteCollection, revive } from "@/lib/firebase/store";
+import type {
+  Competition,
+  CompetitionChallenge,
+  CompetitionResult,
+} from "@/lib/models";
 import { ensureSeeded } from "@/db/seed";
 
 export type CompetitionView = Competition & {
@@ -48,43 +45,98 @@ export function contributionPercent(
   return Math.round((individual / team) * 1000) / 10;
 }
 
+const compCol = () => firestore().collection(C.competitions);
+const bySortThenId = <T extends { sortOrder: number; id: number }>(a: T, b: T) =>
+  a.sortOrder - b.sortOrder || a.id - b.id;
+
+/**
+ * Competitions with results and challenges attached. Uses two collection-group
+ * queries (results, challenges) instead of one query per competition.
+ */
 export async function listCompetitionViews(opts?: {
   publicOnly?: boolean;
 }): Promise<CompetitionView[]> {
   await ensureSeeded();
-  const rows = await db
-    .select()
-    .from(competitions)
-    .orderBy(asc(competitions.sortOrder), asc(competitions.id));
-  const visible = opts?.publicOnly ? rows.filter((r) => r.visible) : rows;
-  if (!visible.length) return [];
+  const db = firestore();
+  let q: FirebaseFirestore.Query = compCol();
+  if (opts?.publicOnly) q = q.where("visible", "==", true);
+  const compSnap = await q.orderBy("sortOrder").limit(MAX_LIST).get();
+  const rows = compSnap.docs.map((d) => revive<Competition>(d.data())).sort(bySortThenId);
+  if (!rows.length) return [];
 
-  const [results, challenges] = await Promise.all([
-    db
-      .select()
-      .from(competitionResults)
-      .orderBy(asc(competitionResults.sortOrder), asc(competitionResults.id)),
-    db
-      .select()
-      .from(competitionChallenges)
-      .orderBy(asc(competitionChallenges.sortOrder), asc(competitionChallenges.id)),
+  const [resSnap, chSnap] = await Promise.all([
+    db.collectionGroup("results").orderBy("sortOrder").limit(MAX_LIST * 10).get(),
+    db.collectionGroup("challenges").orderBy("sortOrder").limit(MAX_LIST * 10).get(),
   ]);
+  const results = resSnap.docs.map((d) => revive<CompetitionResult>(d.data())).sort(bySortThenId);
+  const challenges = chSnap.docs
+    .map((d) => revive<CompetitionChallenge>(d.data()))
+    .sort(bySortThenId);
 
-  return visible.map((c) => ({
+  return rows.map((c) => ({
     ...c,
     results: results.filter((r) => r.competitionId === c.id),
     challenges: challenges.filter((ch) => ch.competitionId === c.id),
   }));
 }
 
-export async function getCompetition(
-  slugOrId: string,
-): Promise<CompetitionView | null> {
-  const all = await listCompetitionViews();
-  const bySlug = all.find((c) => c.slug === slugOrId);
-  if (bySlug) return bySlug;
-  const id = Number(slugOrId);
-  return Number.isInteger(id) ? all.find((c) => c.id === id) ?? null : null;
+async function attach(c: Competition): Promise<CompetitionView> {
+  const ref = compCol().doc(String(c.id));
+  const [r, ch] = await Promise.all([
+    ref.collection("results").orderBy("sortOrder").limit(MAX_LIST).get(),
+    ref.collection("challenges").orderBy("sortOrder").limit(MAX_LIST).get(),
+  ]);
+  return {
+    ...c,
+    results: r.docs.map((d) => revive<CompetitionResult>(d.data())).sort(bySortThenId),
+    challenges: ch.docs.map((d) => revive<CompetitionChallenge>(d.data())).sort(bySortThenId),
+  };
+}
+
+/** Lookup by slug or numeric id (hidden records stay reachable by direct URL). */
+export async function getCompetition(slugOrId: string): Promise<CompetitionView | null> {
+  await ensureSeeded();
+  const key = slugOrId.trim();
+  const bySlug = await compCol().where("slug", "==", key).limit(1).get();
+  if (!bySlug.empty) return attach(revive<Competition>(bySlug.docs[0].data()));
+  if (/^\d+$/.test(key)) {
+    const snap = await compCol().doc(key).get();
+    if (snap.exists) return attach(revive<Competition>(snap.data()));
+  }
+  return null;
+}
+
+export async function getCompetitionById(id: number): Promise<Competition | null> {
+  const snap = await compCol().doc(String(id)).get();
+  return snap.exists ? revive<Competition>(snap.data()) : null;
+}
+
+export async function createCompetition(data: Record<string, unknown>): Promise<Competition> {
+  const id = await nextId("competitions");
+  const record = { ...data, id, createdAt: new Date() } as unknown as Competition;
+  await compCol().doc(String(id)).set(record);
+  return record;
+}
+
+export async function updateCompetition(
+  id: number,
+  patch: Record<string, unknown>,
+): Promise<Competition | null> {
+  const ref = compCol().doc(String(id));
+  if (!(await ref.get()).exists) return null;
+  if (Object.keys(patch).length) await ref.update(patch);
+  return revive<Competition>((await ref.get()).data());
+}
+
+export async function deleteCompetition(id: number): Promise<boolean> {
+  const ref = compCol().doc(String(id));
+  if (!(await ref.get()).exists) return false;
+  await Promise.all([
+    deleteCollection(ref.collection("results")),
+    deleteCollection(ref.collection("challenges")),
+  ]);
+  await ref.delete();
+  return true;
 }
 
 /**
@@ -93,10 +145,9 @@ export async function getCompetition(
  */
 export async function teamDashboard() {
   const all = await listCompetitionViews({ publicOnly: true });
-  const coreCount = await db
-    .select({ id: members.id })
-    .from(members)
-    .where(eq(members.coreTeam, true));
+  const coreCount = (
+    await firestore().collection(C.members).where("coreTeam", "==", true).count().get()
+  ).data().count;
 
   const byUnit = new Map<string, { total: number; events: number }>();
   let solved = 0;
@@ -129,7 +180,7 @@ export async function teamDashboard() {
     solved,
     qualifications,
     bestRank,
-    coreMembers: coreCount.length,
+    coreMembers: coreCount,
     scoreSums: [...byUnit.entries()].map(([unit, v]) => ({
       unit,
       total: v.total,

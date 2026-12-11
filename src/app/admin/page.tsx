@@ -2,9 +2,7 @@ import type { Metadata } from "next";
 import { AdminDashboard } from "@/components/AdminDashboard";
 import { PageHeader } from "@/components/PageHeader";
 import { adminSecurityDescriptor } from "@/lib/admin";
-import { ensureSeeded } from "@/db/seed";
-import { db } from "@/db";
-import { applications } from "@/db/schema";
+import { listApplications } from "@/lib/applications";
 import { listDomains } from "@/lib/domains";
 import { listCompetitionViews } from "@/lib/competitions";
 import { getTeamProfile } from "@/lib/site";
@@ -21,7 +19,6 @@ export const metadata: Metadata = {
 };
 
 export default async function AdminPage() {
-  await ensureSeeded();
   const [members, domains, competitions, settings, timeline, apps, team, authed] =
     await Promise.all([
       listMemberCards({ includeHidden: true }),
@@ -29,7 +26,7 @@ export default async function AdminPage() {
       listCompetitionViews(),
       getSiteSettings(),
       getAllTimeline(),
-      db.select().from(applications),
+      listApplications().then((r) => r.rows),
       getTeamProfile(),
       isAdmin(),
     ]);

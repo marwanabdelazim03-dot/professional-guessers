@@ -1,36 +1,41 @@
 {
-  "name": "nextjs-postgresql-template",
+  "name": "professional-guessers",
   "private": true,
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "migrate:pg": "tsx scripts/migrate-pg-to-firestore.ts",
+    "test": "tsx --test tests/*.test.ts",
+    "firebase:deploy:rules": "firebase deploy --only firestore:rules,firestore:indexes,storage"
   },
   "dependencies": {
     "@types/qrcode": "^1.5.6",
-    "dotenv": "17.3.1",
-    "drizzle-orm": "0.45.2",
+    "firebase": "^12.19.0",
+    "firebase-admin": "^13.10.0",
     "framer-motion": "^15.0.2",
     "jose": "^6.3.1",
     "next": "16.4.6",
-    "pg": "8.20.0",
     "qrcode": "^1.5.4",
     "react": "19.2.6",
-    "react-dom": "19.2.6"
+    "react-dom": "19.2.6",
+    "server-only": "^0.0.1"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "4.1.17",
     "@types/node": "22.19.15",
-    "@types/pg": "8.18.0",
+    "@types/pg": "^8.18.0",
     "@types/react": "19.2.14",
     "@types/react-dom": "19.2.3",
-    "drizzle-kit": "0.31.10",
+    "dotenv": "^17.3.1",
     "eslint": "9.39.4",
     "eslint-config-next": "16.4.6",
+    "pg": "^8.20.0",
     "postcss": "8.5.23",
     "tailwindcss": "4.1.17",
+    "tsx": "^4.23.15",
     "typescript": "5.9.3"
   }
 }

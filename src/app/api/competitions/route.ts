@@ -1,9 +1,6 @@
 import { NextResponse } from "next/server";
-import { db } from "@/db";
-import { competitions } from "@/db/schema";
 import { requireAdmin } from "@/lib/admin";
-import { ensureSeeded } from "@/db/seed";
-import { listCompetitionViews } from "@/lib/competitions";
+import { createCompetition, listCompetitionViews } from "@/lib/competitions";
 import {
   competitionPayload,
   replaceChallenges,
@@ -23,7 +20,6 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const denied = await requireAdmin("competitions.create");
   if (denied) return denied;
-  await ensureSeeded();
 
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   const data = competitionPayload(body);
@@ -34,14 +30,11 @@ export async function POST(req: Request) {
     );
   }
 
-  const inserted = await db
-    .insert(competitions)
-    .values(data as never)
-    .returning();
-  const id = inserted[0].id;
+  const created = await createCompetition(data);
+  const id = created.id;
 
   if (Array.isArray(body.results)) await replaceResults(id, body.results);
   if (Array.isArray(body.challenges)) await replaceChallenges(id, body.challenges);
 
-  return NextResponse.json({ ok: true, competition: inserted[0] }, { status: 201 });
+  return NextResponse.json({ ok: true, competition: created }, { status: 201 });
 }

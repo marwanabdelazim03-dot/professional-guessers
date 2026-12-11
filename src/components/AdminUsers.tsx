@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 type Row = {
-  id: number;
+  id: string;
   email: string;
   displayName: string | null;
   role: string;
@@ -40,7 +40,7 @@ export function AdminUsers({ onNotice }: { onNotice: (m: string) => void }) {
     void load();
   }, []);
 
-  const setRole = async (id: number, role: string) => {
+  const setRole = async (id: string, role: string) => {
     const res = await fetch("/api/users", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },

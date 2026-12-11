@@ -1,8 +1,6 @@
 import { NextResponse } from "next/server";
-import { and, eq } from "drizzle-orm";
-import { db } from "@/db";
-import { domains, memberDomains } from "@/db/schema";
 import { requireAdmin } from "@/lib/admin";
+import { deleteDomain, updateDomain } from "@/lib/domains";
 
 export const dynamic = "force-dynamic";
 
@@ -23,15 +21,11 @@ export async function PATCH(req: Request, ctx: Ctx) {
   if ("sortOrder" in body) patch.sortOrder = Number(body.sortOrder) || 0;
   if ("visible" in body) patch.visible = Boolean(body.visible);
 
-  const updated = await db
-    .update(domains)
-    .set(patch)
-    .where(eq(domains.id, numericId))
-    .returning();
-  if (!updated.length) {
+  const domain = await updateDomain(numericId, patch);
+  if (!domain) {
     return NextResponse.json({ ok: false, message: "Domain not found." }, { status: 404 });
   }
-  return NextResponse.json({ ok: true, domain: updated[0] });
+  return NextResponse.json({ ok: true, domain });
 }
 
 export async function DELETE(_req: Request, ctx: Ctx) {
@@ -42,9 +36,7 @@ export async function DELETE(_req: Request, ctx: Ctx) {
   if (!Number.isInteger(numericId)) {
     return NextResponse.json({ ok: false, message: "Invalid domain." }, { status: 400 });
   }
-  await db.delete(memberDomains).where(eq(memberDomains.domainId, numericId));
-  const removed = await db.delete(domains).where(eq(domains.id, numericId)).returning();
-  if (!removed.length) {
+  if (!(await deleteDomain(numericId))) {
     return NextResponse.json({ ok: false, message: "Domain not found." }, { status: 404 });
   }
   return NextResponse.json({ ok: true });

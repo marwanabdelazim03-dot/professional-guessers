@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
-import { db } from "@/db";
-import { applications } from "@/db/schema";
+import { deleteApplication, updateApplication } from "@/lib/applications";
+import type { Application } from "@/lib/models";
 import { requireAdmin } from "@/lib/admin";
 import { clean } from "@/lib/validation";
 
@@ -21,7 +20,7 @@ export async function PATCH(req: Request, ctx: Ctx) {
   }
 
   const body = await req.json().catch(() => ({}));
-  const patch: Record<string, unknown> = { updatedAt: new Date() };
+  const patch: Record<string, unknown> = {};
   if ("status" in body) {
     const status = String(body.status ?? "").toUpperCase();
     if (!STATUSES.includes(status)) {
@@ -31,15 +30,11 @@ export async function PATCH(req: Request, ctx: Ctx) {
   }
   if ("adminNotes" in body) patch.adminNotes = clean(body.adminNotes, 4000);
 
-  const updated = await db
-    .update(applications)
-    .set(patch)
-    .where(eq(applications.id, numericId))
-    .returning();
-  if (!updated.length) {
+  const application = await updateApplication(numericId, patch as Partial<Application>);
+  if (!application) {
     return NextResponse.json({ ok: false, message: "Application not found." }, { status: 404 });
   }
-  return NextResponse.json({ ok: true, application: updated[0] });
+  return NextResponse.json({ ok: true, application });
 }
 
 export async function DELETE(_req: Request, ctx: Ctx) {
@@ -50,11 +45,7 @@ export async function DELETE(_req: Request, ctx: Ctx) {
   if (!Number.isInteger(numericId)) {
     return NextResponse.json({ ok: false, message: "Invalid application." }, { status: 400 });
   }
-  const removed = await db
-    .delete(applications)
-    .where(eq(applications.id, numericId))
-    .returning({ id: applications.id });
-  if (!removed.length) {
+  if (!(await deleteApplication(numericId))) {
     return NextResponse.json({ ok: false, message: "Application not found." }, { status: 404 });
   }
   return NextResponse.json({ ok: true });

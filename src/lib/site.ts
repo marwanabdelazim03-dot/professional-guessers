@@ -1,5 +1,13 @@
-import { db } from "@/db";
-import { siteSettings } from "@/db/schema";
+import "server-only";
+import { firestore } from "@/lib/firebase/admin";
+import { C, MAX_LIST } from "@/lib/firebase/store";
+
+async function settingsMap(): Promise<Record<string, unknown>> {
+  const snap = await firestore().collection(C.siteSettings).limit(MAX_LIST).get();
+  const out: Record<string, unknown> = {};
+  for (const d of snap.docs) out[d.id] = d.data().value;
+  return out;
+}
 
 /**
  * Single source of truth for default platform copy, labels and metrics.
@@ -70,8 +78,7 @@ export const TEAM_DEFAULTS: TeamProfile = {
 
 export async function getTeamProfile(): Promise<TeamProfile> {
   try {
-    const rows = await db.select().from(siteSettings);
-    const raw = rows.find((r) => r.key === "team")?.value;
+    const raw = (await settingsMap()).team;
     const input = (raw && typeof raw === "object" ? raw : {}) as Partial<TeamProfile>;
     return {
       ...TEAM_DEFAULTS,
@@ -181,23 +188,30 @@ export function withDefaults(raw: unknown): SiteSettings {
 
 export async function getSiteSettings(): Promise<SiteSettings> {
   try {
-    const rows = await db.select().from(siteSettings);
-    const raw: Record<string, unknown> = {};
-    for (const row of rows) raw[row.key] = row.value;
-    return withDefaults(raw);
+    return withDefaults(await settingsMap());
   } catch {
     return withDefaults({});
   }
 }
 
 export async function saveSiteSettings(section: keyof SiteSettings, value: unknown) {
-  await db
-    .insert(siteSettings)
-    .values({ key: section, value: value as never, updatedAt: new Date() })
-    .onConflictDoUpdate({
-      target: siteSettings.key,
-      set: { value: value as never, updatedAt: new Date() },
-    });
+  await firestore()
+    .collection(C.siteSettings)
+    .doc(String(section))
+    .set({ key: section, value, updatedAt: new Date() });
+}
+
+/** Remove one settings section (or all of them) so defaults apply again. */
+export async function resetSiteSettings(key?: string) {
+  const col = firestore().collection(C.siteSettings);
+  if (key) {
+    await col.doc(key).delete();
+    return;
+  }
+  const snap = await col.limit(MAX_LIST).get();
+  const batch = firestore().batch();
+  snap.docs.forEach((d) => batch.delete(d.ref));
+  await batch.commit();
 }
 
 /** Resolve an editable metric against the derived database value. */

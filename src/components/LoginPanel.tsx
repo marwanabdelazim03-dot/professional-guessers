@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { signInWithGoogleSession } from "@/lib/firebase/client";
 
 type Session = {
   user: { email: string; displayName: string | null; role: string } | null;
@@ -11,7 +12,7 @@ type Session = {
 
 const ERRORS: Record<string, string> = {
   google_not_configured:
-    "Google sign-in is not configured on this deployment yet. An administrator must add the OAuth credentials.",
+    "Google sign-in is not configured on this deployment yet. An administrator must add the Firebase credentials.",
   cancelled: "Sign-in was cancelled. No account was created.",
   google_error: "Google returned an error during sign-in. Please try again.",
   invalid_response: "The sign-in response was incomplete. Please try again.",
@@ -40,6 +41,20 @@ export function LoginPanel({
     void load();
   }, []);
 
+  const [googleError, setGoogleError] = useState<string | null>(initialError ?? null);
+
+  const googleLogin = async () => {
+    setBusy(true);
+    setGoogleError(null);
+    const result = await signInWithGoogleSession();
+    if (result.ok) {
+      window.location.assign("/account");
+      return;
+    }
+    setGoogleError(result.error ?? "google_error");
+    setBusy(false);
+  };
+
   const passcodeLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
@@ -67,11 +82,11 @@ export function LoginPanel({
 
   return (
     <div className="mx-auto max-w-[460px]">
-      {initialError && (
+      {googleError && (
         <div className="mb-5 border border-hot/40 bg-hot/[0.05] p-4">
           <div className="mono text-[8px] tracked text-hot">SIGN-IN NOTICE</div>
           <p className="mt-2 text-[12px] leading-relaxed text-ash">
-            {ERRORS[initialError] ?? "Sign-in could not be completed."}
+            {ERRORS[googleError] ?? "Sign-in could not be completed."}
           </p>
         </div>
       )}
@@ -117,8 +132,10 @@ export function LoginPanel({
           </p>
 
           {googleConfigured ? (
-            <a
-              href="/api/auth/google?redirect=/account"
+            <button
+              type="button"
+              onClick={googleLogin}
+              disabled={busy}
               className="mt-5 flex w-full items-center justify-center gap-3 border border-line bg-bone px-4 py-3 text-[13px] font-medium text-ink transition-opacity hover:opacity-90"
             >
               <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden>
@@ -128,18 +145,17 @@ export function LoginPanel({
                 <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1A11 11 0 0 0 2.18 7.06l3.66 2.84C6.71 7.31 9.14 5.38 12 5.38Z" />
               </svg>
               Continue with Google
-            </a>
+            </button>
           ) : (
             <div className="mt-5 border border-amber/35 bg-amber/[0.04] p-4">
-              <div className="mono text-[8px] tracked text-amber">GOOGLE SIGN-IN NOT CONFIGURED</div>
+              <div className="mono text-[8px] tracked text-amber">FIREBASE SIGN-IN NOT CONFIGURED</div>
               <p className="mt-2 text-[12px] leading-relaxed text-ash">
-                This deployment is missing OAuth credentials. An administrator
-                needs to set <span className="mono text-bone">GOOGLE_CLIENT_ID</span>,{" "}
-                <span className="mono text-bone">GOOGLE_CLIENT_SECRET</span> and{" "}
-                <span className="mono text-bone">PG_PUBLIC_ORIGIN</span>, then register
-                the redirect URI in Google Cloud Console.
+                This deployment is missing Firebase credentials. An administrator
+                needs to set the <span className="mono text-bone">FIREBASE_*</span> and{" "}
+                <span className="mono text-bone">NEXT_PUBLIC_FIREBASE_*</span> variables and
+                enable the Google provider in Firebase Authentication.
               </p>
-              <Link href="/setup/google-oauth" className="mono mt-3 inline-block text-[9px] tracked text-blood hover:underline">
+              <Link href="/setup/firebase" className="mono mt-3 inline-block text-[9px] tracked text-blood hover:underline">
                 VIEW SETUP REQUIREMENTS →
               </Link>
             </div>
