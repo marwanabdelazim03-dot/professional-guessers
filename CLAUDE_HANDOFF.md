@@ -42,3 +42,6 @@ Live Firebase verification + data cutover (user), then Phases 2–9 as in the ma
 - Public vs admin data: public APIs/pages use `publicMember/publicCompetition`, `visibleOnly`, `listDomains({publicOnly})`, `getTimeline()`; admin gets full records via `isAdmin()`.
 - Tests: `npm test` (`--conditions=react-server`, mocked Firebase in `tests/helpers`; mocked ≠ real integration).
 - Node: keep Node 22; SDK major upgrades require Node >= 24.12 (see dependency note).
+
+## Phase 3 additions
+Tests: `npm test` (mocked, react-server condition) and `npm run test:render` (page SSR, no react-server condition; `server-only` is mocked in `tests/helpers/env.ts`); `npm run test:all` runs both (set `TEST_DATABASE_URL` + `TZ=UTC` for the real-PostgreSQL migration test). Client components import `safeFetch as fetch` from `@/lib/api-client`.

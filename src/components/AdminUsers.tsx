@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { safeFetch as fetch } from "@/lib/api-client";
 
 type Row = {
   id: string;

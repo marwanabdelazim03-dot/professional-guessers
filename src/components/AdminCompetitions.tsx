@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import type { CompetitionView } from "@/lib/competitions";
+import { safeFetch as fetch } from "@/lib/api-client";
 
 const input =
   "w-full border border-line bg-ink/60 px-3 py-2 text-[12px] text-bone placeholder:text-steel focus:border-blood/60 focus:outline-none";

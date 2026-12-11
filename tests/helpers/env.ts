@@ -45,6 +45,8 @@ export async function setupEnv() {
       }),
     },
   });
+  // Allow importing server-only modules in the render (non-react-server) test run.
+  mock.module("server-only", { namedExports: {} });
   mock.module("next/headers", {
     namedExports: {
       headers: async () => fake.ctx.headers,

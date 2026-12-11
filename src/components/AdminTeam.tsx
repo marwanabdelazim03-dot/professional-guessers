@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { TeamProfile } from "@/lib/site";
+import { safeFetch as fetch } from "@/lib/api-client";
 
 const input =
   "w-full border border-line bg-ink/60 px-3 py-2 text-[12px] text-bone placeholder:text-steel focus:border-blood/60 focus:outline-none";

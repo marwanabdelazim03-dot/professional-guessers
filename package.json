@@ -10,7 +10,9 @@
     "migrate:pg": "tsx scripts/migrate-pg-to-firestore.ts",
     "test": "tsx --conditions=react-server --experimental-test-module-mocks --test tests/*.test.ts",
     "firebase:deploy:rules": "firebase deploy --only firestore:rules,firestore:indexes,storage",
-    "seed": "tsx --conditions=react-server scripts/seed.ts"
+    "seed": "tsx --conditions=react-server scripts/seed.ts",
+    "test:render": "tsx --experimental-test-module-mocks --test tests/render/*.test.ts",
+    "test:all": "npm test && npm run test:render"
   },
   "dependencies": {
     "@types/qrcode": "^1.5.6",

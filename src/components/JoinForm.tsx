@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import { safeFetch as fetch } from "@/lib/api-client";
 
 type Option = { slug: string; label: string };
 

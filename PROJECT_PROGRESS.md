@@ -1,7 +1,7 @@
 # PROJECT_PROGRESS
 
 ## Current phase
-**PHASE 2 — Security Hardening: COMPLETE, TESTED OFFLINE (mocked Firebase). Phase 1 remains NOT VERIFIED against real Firebase.** (Phase 1 text below is kept unchanged as history; later sections supersede its 'Remaining issues'.)
+**PHASE 3 — Functional Integrity: COMPLETE, TESTED OFFLINE (mocked Firebase). Phases 1–2 remain NOT VERIFIED against real Firebase.** (Phase 1 text below is kept unchanged as history; later sections supersede its 'Remaining issues'.)
 Code, migration tooling, rules and indexes are done and tested offline. No Firebase credentials were available, so nothing has run against real Firestore / Auth / Storage. Per the master instructions this is **not** claimed as "fully operational" until the steps under *Required external configuration* are done and `npm run migrate:pg -- --apply` verifies clean.
 
 ## Phase 0 verification (done first)
@@ -86,3 +86,16 @@ Mocked-Firebase suite (`tests/security.test.ts`, `tests/public-leaks.test.ts`, f
 Real Firestore/Auth/Storage behaviour, rules and indexes, TTL policy on `rateLimits.expiresAt` (declared in firestore.indexes.json; if the CLI rejects it run `gcloud firestore fields ttls update expiresAt --collection-group=rateLimits --enable-ttl`), Google popup under the new COOP header.
 ## Remaining (Phase 2)
 No script-src CSP (needs nonce middleware; would need live Google-sign-in testing). Real names/links of listed members remain public by design until Phase 3 privacy settings.
+
+
+---
+# PHASE 3 — Functional integrity (start commit: e855ffe)
+## Added
+- `tests/functional.test.ts` (12): real route handlers over a mocked Firestore — members (create/dup/update domains+links+achievements/profile/delete, odd codes), domains (dup, patch, cascade strip), competitions (results+challenges, numeric id AND slug lookup, cascade delete), timeline, site content, applications workflow + honeypot, counters continuing after migrated ids, session persistence/sign-out, uploads, verify.
+- `tests/render/pages.test.ts` (17, `npm run test:render`): every page rendered with real components; asserts unlisted members/competitions/domains/drafts never appear in public HTML, 404 behaviour, admin page props carry no private data for anonymous/non-admin.
+- `src/lib/api-client.ts` `safeFetch` (never throws; friendly 0/401/403/413/429/5xx messages) used by all admin/public client components — fixes buttons stuck "busy" on network/502 errors. `tests/api-client.test.ts` (5).
+- `src/app/{not-found,error,loading}.tsx` branded boundaries (error details never shown).
+## Results
+tsc clean; lint 5 pre-existing only; `npm run test:all` = 63 + 17 pass (incl. real-PostgreSQL migration test); `next build` OK.
+## Status
+All of the above: TESTED OFFLINE (mocked Firebase; pages via react-dom/server, not a browser). Real Firestore/Auth/Storage: NOT VERIFIED.

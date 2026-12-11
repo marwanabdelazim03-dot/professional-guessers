@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { signInWithGoogleSession } from "@/lib/firebase/client";
+import { safeFetch as fetch } from "@/lib/api-client";
 
 type Session = {
   user: { email: string; displayName: string | null; role: string } | null;

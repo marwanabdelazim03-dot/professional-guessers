@@ -19,6 +19,7 @@ import type {
   TimelineEntry,
 } from "@/lib/models";
 import type { SiteSettings } from "@/lib/site";
+import { safeFetch as fetch } from "@/lib/api-client";
 
 type Tab =
   | "overview"

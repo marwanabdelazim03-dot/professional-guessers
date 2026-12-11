@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { IdCard, type CardMember } from "./IdCard";
+import { safeFetch as fetch } from "@/lib/api-client";
 
 type Result =
   | { ok: true; member: CardMember; checkedAt: string }

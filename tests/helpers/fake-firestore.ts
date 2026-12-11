@@ -104,6 +104,9 @@ export class FakeFirestore {
   seed(path: string, data: Data) {
     this.docs.set(path, clone(data));
   }
+  has(path: string) {
+    return this.docs.has(path);
+  }
   get(path: string) {
     return this.docs.get(path);
   }

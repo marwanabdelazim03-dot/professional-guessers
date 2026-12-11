@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import type { Application } from "@/lib/models";
+import { safeFetch as fetch } from "@/lib/api-client";
 
 const STATUSES = ["PENDING", "UNDER REVIEW", "ACCEPTED", "REJECTED"] as const;
 
