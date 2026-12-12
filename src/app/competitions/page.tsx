@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 
 export default async function CompetitionsPage() {
   const [competitions, dashboard] = await Promise.all([
-    listCompetitionViews({ publicOnly: true }),
+    listCompetitionViews({ publicOnly: true, withChildren: false }),
     teamDashboard(),
   ]);
 

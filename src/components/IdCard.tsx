@@ -56,6 +56,8 @@ export function Avatar({ member, className = "" }: { member: CardMember; classNa
       {member.avatarUrl && !failed ? (
         <img
           src={member.avatarUrl}
+          loading="lazy"
+          decoding="async"
           alt={member.realName}
           onError={() => setFailed(true)}
           className="h-full w-full object-cover"
@@ -102,7 +104,7 @@ function QrBlock({ value, light = false }: { value: string; light?: boolean }) {
     <div className={`bg-white p-1 ${light ? "" : "border border-line"}`}>
       {dataUrl ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={dataUrl} alt={`QR code for ${value}`} className="h-full w-full" />
+        <img src={dataUrl} alt={`QR code for ${value}`} className="h-full w-full" loading="lazy" decoding="async" />
       ) : (
         <div className="h-full w-full bg-[repeating-conic-gradient(#0a0a0c_0_25%,#ffffff_0_50%)] bg-[length:14%_14%]" />
       )}
@@ -362,6 +364,8 @@ export function PrintableBadge({
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={member.avatarUrl}
+                loading="lazy"
+                decoding="async"
                 alt={member.realName}
                 style={{ width: "100%", height: "100%", objectFit: "cover" }}
               />

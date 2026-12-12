@@ -34,7 +34,7 @@ export default async function HomePage() {
       listMemberCards(),
       getSiteSettings(),
       getTimeline(),
-      listCompetitionViews({ publicOnly: true }),
+      listCompetitionViews({ publicOnly: true, withChildren: false }),
       evidenceTotals(),
       memberEvidence(),
       getTeamProfile(),

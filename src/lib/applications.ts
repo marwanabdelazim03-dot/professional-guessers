@@ -1,6 +1,6 @@
 import "server-only";
 import { firestore } from "@/lib/firebase/admin";
-import { C, fromSnap, nextId, revive } from "@/lib/firebase/store";
+import { C, fromSnap, allocateId, revive } from "@/lib/firebase/store";
 import type { Application } from "@/lib/models";
 
 const col = () => firestore().collection(C.applications);
@@ -29,10 +29,10 @@ export async function listApplications(opts?: { limit?: number; cursor?: string 
 export async function createApplication(
   data: Omit<Application, "id" | "status" | "adminNotes" | "createdAt" | "updatedAt">,
 ): Promise<Application> {
-  const id = await nextId("applications");
+  const id = await allocateId("applications", col());
   const now = new Date();
   const record: Application = { ...data, id, status: "PENDING", adminNotes: null, createdAt: now, updatedAt: now };
-  await col().doc(String(id)).set(record);
+  await col().doc(String(id)).create(record);
   return record;
 }
 

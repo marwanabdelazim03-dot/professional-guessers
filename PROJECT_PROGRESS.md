@@ -1,7 +1,7 @@
 # PROJECT_PROGRESS
 
 ## Current phase
-**PHASE 4 — UI/UX & Reliability: COMPLETE for what can be checked without a browser (TESTED OFFLINE). Real Firebase: NOT VERIFIED.** (Phase 1 text below is kept unchanged as history; later sections supersede its 'Remaining issues'.)
+**PHASE 5 — Performance & production readiness: COMPLETE (TESTED OFFLINE / modelled). Real Firebase: NOT VERIFIED.** (Phase 1 text below is kept unchanged as history; later sections supersede its 'Remaining issues'.)
 Code, migration tooling, rules and indexes are done and tested offline. No Firebase credentials were available, so nothing has run against real Firestore / Auth / Storage. Per the master instructions this is **not** claimed as "fully operational" until the steps under *Required external configuration* are done and `npm run migrate:pg -- --apply` verifies clean.
 
 ## Phase 0 verification (done first)
@@ -113,3 +113,20 @@ All tables sit in `overflow-x-auto` wrappers; fixed widths are `max-w-*`; `prefe
 - NOT VERIFIED: actual rendering on desktop/tablet/mobile viewports, colour contrast, keyboard flow in a browser, visual regressions. No browser is available in this environment; the responsive review above is static (class/CSS inspection). Animations were left as designed (identity preserved; no redesign).
 ## Gate
 tsc clean · lint 5 pre-existing react-hooks errors (unchanged from baseline) · `test:all` 63 + 33 pass (incl. real-PostgreSQL migration test) · `next build` OK.
+
+
+---
+# PHASE 5 — Performance and production readiness (start commit: e01b4a0)
+## Measured (mocked Firestore, 1 read per returned doc; dataset 793 docs: 40 members, 15 competitions, 180 results, 300 challenges…)
+Cold reads per page view **before → after**: `/` 1385→425 · `/competitions` 990→30 · `/team` 546→66 · `/performance` 1040→560 · `/members` 61 · `/members/:code` 562 · `/competitions/:slug` 33. Warm (cache hit): **0** on every page. Before this phase ≈35 home-page views would exhaust Firestore's free 50k reads/day.
+## Changes
+- `src/lib/cache.ts`: in-process TTL cache (default 300 s, `PG_CACHE_TTL_SECONDS`, off in tests) for public reads; admin/unlisted reads bypass; clone-on-read; in-flight sharing; generation check (no stale repopulation after a write); errors/not-found not cached; 500-entry cap; every write path invalidates (`writes()`). Other instances converge within one TTL.
+- `listCompetitionViews({withChildren:false})` for list pages and `teamDashboard` (no per-result/challenge reads).
+- **Data-loss bug fixed:** `allocateId` — a counter behind the data used to let `createCompetition/Timeline/Application` silently overwrite an existing document (`set`). Now ids are checked for collisions, the counter resyncs, and creates use `create()`. Regression test added.
+- Removed unused deps (`jose`, `framer-motion`); `@types/qrcode` → devDependency; lazy/async image decoding for avatars/QR.
+- `DEPLOYMENT.md` (env table, Firebase steps, TTL policy, migration order, smoke test, rollback). `tsconfig.tsbuildinfo` untracked.
+- `/setup/firebase` is 404 for non-admins in production (done in Phase 2 review, now confirmed).
+## Gate
+tsc clean · lint 5 pre-existing · `test:all` 75 + 38 pass (incl. real-PostgreSQL migration test) · build OK · `npm audit --omit=dev` 12 advisories (SDK-internal, unreachable, documented; fix needs Node ≥ 24.12).
+## Not verified
+Real latency/billing, real Firestore index behaviour (fake enforces `firestore.indexes.json` but is not Firestore), real-traffic cache hit rates, bundle size analysis beyond a successful build.

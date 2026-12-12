@@ -57,6 +57,36 @@ export async function nextId(name: string, db: Firestore = firestore()): Promise
   });
 }
 
+/** Raise a counter so the next id is at least `next` (never lowers it). */
+export async function raiseCounter(name: string, next: number): Promise<void> {
+  const db = firestore();
+  const ref = db.collection(C.counters).doc(name);
+  await db.runTransaction(async (tx) => {
+    const cur = ((await tx.get(ref)).data()?.next as number | undefined) ?? 1;
+    tx.set(ref, { next: Math.max(cur, next) });
+  });
+}
+
+/**
+ * Allocate a numeric id that is guaranteed not to collide with an existing document, even if the
+ * counter has fallen behind the data (restore from backup, partial migration, manual edits).
+ * A collision resyncs the counter to max(existing id)+1 instead of overwriting someone's record.
+ */
+export async function allocateId(
+  counter: string,
+  col: FirebaseFirestore.CollectionReference,
+): Promise<number> {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const id = await nextId(counter);
+    const taken = await col.where("id", "==", id).limit(1).get();
+    if (taken.empty) return id;
+    const top = await col.orderBy("id", "desc").limit(1).get();
+    const max = top.empty ? 0 : Number(top.docs[0].data().id) || 0;
+    await raiseCounter(counter, max + 1);
+  }
+  throw new Error(`Could not allocate a unique id for ${counter}`);
+}
+
 /** Reserve a block of ids in one transaction (for bulk inserts). */
 export async function nextIds(name: string, count: number): Promise<number[]> {
   if (count <= 0) return [];

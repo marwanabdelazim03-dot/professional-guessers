@@ -1,4 +1,5 @@
 import "server-only";
+import { reader, writes } from "@/lib/cache";
 import { firestore } from "@/lib/firebase/admin";
 import { C, MAX_LIST } from "@/lib/firebase/store";
 
@@ -76,7 +77,7 @@ export const TEAM_DEFAULTS: TeamProfile = {
   },
 };
 
-export async function getTeamProfile(): Promise<TeamProfile> {
+async function getTeamProfile_impl(): Promise<TeamProfile> {
   try {
     const raw = (await settingsMap()).team;
     const input = (raw && typeof raw === "object" ? raw : {}) as Partial<TeamProfile>;
@@ -186,7 +187,7 @@ export function withDefaults(raw: unknown): SiteSettings {
   return out as unknown as SiteSettings;
 }
 
-export async function getSiteSettings(): Promise<SiteSettings> {
+async function getSiteSettings_impl(): Promise<SiteSettings> {
   try {
     return withDefaults(await settingsMap());
   } catch {
@@ -194,7 +195,7 @@ export async function getSiteSettings(): Promise<SiteSettings> {
   }
 }
 
-export async function saveSiteSettings(section: keyof SiteSettings, value: unknown) {
+async function saveSiteSettings_impl(section: keyof SiteSettings, value: unknown) {
   await firestore()
     .collection(C.siteSettings)
     .doc(String(section))
@@ -202,7 +203,7 @@ export async function saveSiteSettings(section: keyof SiteSettings, value: unkno
 }
 
 /** Remove one settings section (or all of them) so defaults apply again. */
-export async function resetSiteSettings(key?: string) {
+async function resetSiteSettings_impl(key?: string) {
   const col = firestore().collection(C.siteSettings);
   if (key) {
     await col.doc(key).delete();
@@ -220,3 +221,9 @@ export function resolveMetric(override: number | null, derived: number): number 
     ? override
     : derived;
 }
+
+/* ---- caching layer (see lib/cache.ts) ---- */
+export const saveSiteSettings = writes(saveSiteSettings_impl);
+export const resetSiteSettings = writes(resetSiteSettings_impl);
+export const getTeamProfile = reader("getTeamProfile", getTeamProfile_impl);
+export const getSiteSettings = reader("getSiteSettings", getSiteSettings_impl);

@@ -1,4 +1,5 @@
 import "server-only";
+import { reader, writes } from "@/lib/cache";
 import { firestore } from "@/lib/firebase/admin";
 import { C, MAX_LIST, nextIds } from "@/lib/firebase/store";
 import { listCompetitions, slugify } from "@/lib/domains";
@@ -91,7 +92,7 @@ async function replaceSub(
 }
 
 /** Replace the per-player results of a competition (one batched commit). */
-export async function replaceResults(competitionId: number, rows: unknown[]) {
+async function replaceResults_impl(competitionId: number, rows: unknown[]) {
   const roster = await firestore().collection(C.members).select("handle", "id").limit(MAX_LIST).get();
   const idByHandle = new Map(roster.docs.map((d) => [d.data().handle as string, d.data().id as number]));
   const docs: Record<string, unknown>[] = [];
@@ -116,7 +117,7 @@ export async function replaceResults(competitionId: number, rows: unknown[]) {
 }
 
 /** Replace the challenge-level records of a competition. */
-export async function replaceChallenges(competitionId: number, rows: unknown[]) {
+async function replaceChallenges_impl(competitionId: number, rows: unknown[]) {
   const docs: Record<string, unknown>[] = [];
   let order = 1;
   for (const raw of rows.slice(0, 200)) {
@@ -136,3 +137,7 @@ export async function replaceChallenges(competitionId: number, rows: unknown[]) 
 }
 
 export const competitionsOrdered = () => listCompetitions(false);
+
+/* ---- caching layer (see lib/cache.ts) ---- */
+export const replaceResults = writes(replaceResults_impl);
+export const replaceChallenges = writes(replaceChallenges_impl);

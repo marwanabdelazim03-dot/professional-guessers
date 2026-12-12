@@ -1,6 +1,7 @@
 import "server-only";
+import { reader, writes } from "@/lib/cache";
 import { firestore } from "@/lib/firebase/admin";
-import { C, MAX_LIST, nextId, deleteCollection, revive } from "@/lib/firebase/store";
+import { C, MAX_LIST, allocateId, deleteCollection, revive } from "@/lib/firebase/store";
 import type {
   Competition,
   CompetitionChallenge,
@@ -62,8 +63,10 @@ const bySortThenId = <T extends { sortOrder: number; id: number }>(a: T, b: T) =
  * Competitions with results and challenges attached. Uses two collection-group
  * queries (results, challenges) instead of one query per competition.
  */
-export async function listCompetitionViews(opts?: {
+async function listCompetitionViews_impl(opts?: {
   publicOnly?: boolean;
+  /** false = competition fields only (results/challenges left empty) — skips ~all the reads. */
+  withChildren?: boolean;
 }): Promise<CompetitionView[]> {
   await ensureSeeded();
   const db = firestore();
@@ -72,6 +75,7 @@ export async function listCompetitionViews(opts?: {
   const compSnap = await q.orderBy("sortOrder").limit(MAX_LIST).get();
   const rows = compSnap.docs.map((d) => cleanComp(revive<Competition>(d.data()))).sort(bySortThenId);
   if (!rows.length) return [];
+  if (opts?.withChildren === false) return rows.map((c) => ({ ...c, results: [], challenges: [] }));
 
   const [resSnap, chSnap] = await Promise.all([
     db.collectionGroup("results").orderBy("sortOrder").limit(MAX_LIST * 10).get(),
@@ -104,7 +108,7 @@ async function attach(c: Competition): Promise<CompetitionView> {
 }
 
 /** Lookup by slug or numeric id (hidden records stay reachable by direct URL). */
-export async function getCompetition(slugOrId: string): Promise<CompetitionView | null> {
+async function getCompetition_impl(slugOrId: string): Promise<CompetitionView | null> {
   await ensureSeeded();
   const key = slugOrId.trim();
   const bySlug = await compCol().where("slug", "==", key).limit(1).get();
@@ -121,14 +125,14 @@ export async function getCompetitionById(id: number): Promise<Competition | null
   return snap.exists ? revive<Competition>(snap.data()) : null;
 }
 
-export async function createCompetition(data: Record<string, unknown>): Promise<Competition> {
-  const id = await nextId("competitions");
+async function createCompetition_impl(data: Record<string, unknown>): Promise<Competition> {
+  const id = await allocateId("competitions", compCol());
   const record = { ...data, id, createdAt: new Date() } as unknown as Competition;
-  await compCol().doc(String(id)).set(record);
+  await compCol().doc(String(id)).create(record);
   return record;
 }
 
-export async function updateCompetition(
+async function updateCompetition_impl(
   id: number,
   patch: Record<string, unknown>,
 ): Promise<Competition | null> {
@@ -138,7 +142,7 @@ export async function updateCompetition(
   return revive<Competition>((await ref.get()).data());
 }
 
-export async function deleteCompetition(id: number): Promise<boolean> {
+async function deleteCompetition_impl(id: number): Promise<boolean> {
   const ref = compCol().doc(String(id));
   if (!(await ref.get()).exists) return false;
   await Promise.all([
@@ -153,8 +157,9 @@ export async function deleteCompetition(id: number): Promise<boolean> {
  * Dashboard totals. Score sums are grouped by unit and explicitly labelled as
  * raw arithmetic sums — never a standardised competitive score.
  */
-export async function teamDashboard() {
-  const all = await listCompetitionViews({ publicOnly: true });
+async function teamDashboard_impl() {
+  // Competition-level fields only: no need to read every result/challenge document.
+  const all = await listCompetitionViews({ publicOnly: true, withChildren: false });
   const coreCount = (
     await firestore().collection(C.members).where("coreTeam", "==", true).count().get()
   ).data().count;
@@ -251,3 +256,11 @@ export async function playerPerformance() {
 
   return [...map.values()].sort((a, b) => b.totalSolved - a.totalSolved);
 }
+
+/* ---- caching layer (see lib/cache.ts) ---- */
+export const createCompetition = writes(createCompetition_impl);
+export const updateCompetition = writes(updateCompetition_impl);
+export const deleteCompetition = writes(deleteCompetition_impl);
+export const listCompetitionViews = reader("listCompetitionViews", listCompetitionViews_impl, { cache: (o?: { publicOnly?: boolean; withChildren?: boolean }) => Boolean(o?.publicOnly) });
+export const getCompetition = reader("getCompetition", getCompetition_impl, { cacheResult: (r) => r !== null });
+export const teamDashboard = reader("teamDashboard", teamDashboard_impl);

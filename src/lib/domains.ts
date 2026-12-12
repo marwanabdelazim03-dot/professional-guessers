@@ -1,6 +1,7 @@
 import "server-only";
+import { reader, writes } from "@/lib/cache";
 import { firestore } from "@/lib/firebase/admin";
-import { C, MAX_LIST, nextId, revive } from "@/lib/firebase/store";
+import { C, MAX_LIST, allocateId, revive } from "@/lib/firebase/store";
 import type { Competition, Domain, Member } from "@/lib/models";
 import { ensureSeeded } from "@/db/seed";
 import { FieldValue } from "firebase-admin/firestore";
@@ -17,7 +18,7 @@ export function slugify(input: string) {
 }
 
 /** `publicOnly` hides unlisted domains (everything the public site renders). */
-export async function listDomains(opts?: { publicOnly?: boolean }): Promise<Domain[]> {
+async function listDomains_impl(opts?: { publicOnly?: boolean }): Promise<Domain[]> {
   await ensureSeeded();
   const snap = await domainsCol().orderBy("sortOrder").limit(MAX_LIST).get();
   return snap.docs
@@ -28,10 +29,10 @@ export async function listDomains(opts?: { publicOnly?: boolean }): Promise<Doma
 
 export class DuplicateSlug extends Error {}
 
-export async function createDomain(
+async function createDomain_impl(
   data: Omit<Domain, "id" | "createdAt">,
 ): Promise<Domain> {
-  const id = await nextId("domains");
+  const id = await allocateId("domains", domainsCol());
   const record: Domain = { ...data, id, createdAt: new Date() };
   const db = firestore();
   await db.runTransaction(async (tx) => {
@@ -42,7 +43,7 @@ export async function createDomain(
   return record;
 }
 
-export async function updateDomain(id: number, patch: Partial<Domain>): Promise<Domain | null> {
+async function updateDomain_impl(id: number, patch: Partial<Domain>): Promise<Domain | null> {
   const ref = domainsCol().doc(String(id));
   if (!(await ref.get()).exists) return null;
   if (Object.keys(patch).length) await ref.update(patch);
@@ -50,7 +51,7 @@ export async function updateDomain(id: number, patch: Partial<Domain>): Promise<
 }
 
 /** Delete a domain and remove its slug from every member (batched). */
-export async function deleteDomain(id: number): Promise<boolean> {
+async function deleteDomain_impl(id: number): Promise<boolean> {
   const ref = domainsCol().doc(String(id));
   const snap = await ref.get();
   if (!snap.exists) return false;
@@ -74,13 +75,13 @@ export async function deleteDomain(id: number): Promise<boolean> {
 }
 
 /** Replace a member's domain assignment (unknown slugs are ignored). */
-export async function setMemberDomains(memberCode: string, slugs: string[]) {
+async function setMemberDomains_impl(memberCode: string, slugs: string[]) {
   const known = new Set((await listDomains()).map((d) => d.slug));
   const clean = [...new Set(slugs)].filter((s) => known.has(s));
   await firestore().collection(C.members).doc(memberCode).update({ domainSlugs: clean });
 }
 
-export async function memberCountByDomain(opts?: { publicOnly?: boolean }): Promise<Record<number, number>> {
+async function memberCountByDomain_impl(opts?: { publicOnly?: boolean }): Promise<Record<number, number>> {
   await ensureSeeded();
   const [domains, members] = await Promise.all([
     listDomains(opts),
@@ -97,7 +98,7 @@ export async function memberCountByDomain(opts?: { publicOnly?: boolean }): Prom
   return Object.fromEntries(domains.map((d) => [d.id, bySlug.get(d.slug) ?? 0]));
 }
 
-export async function listCompetitions(publicOnly = false): Promise<Competition[]> {
+async function listCompetitions_impl(publicOnly = false): Promise<Competition[]> {
   await ensureSeeded();
   let q: FirebaseFirestore.Query = firestore().collection(C.competitions);
   if (publicOnly) q = q.where("visible", "==", true);
@@ -108,7 +109,7 @@ export async function listCompetitions(publicOnly = false): Promise<Competition[
 }
 
 /** Aggregate verifiable evidence for the credibility section. */
-export async function evidenceTotals() {
+async function evidenceTotals_impl() {
   await ensureSeeded();
   const db = firestore();
   const [roster, comps] = await Promise.all([
@@ -133,3 +134,12 @@ export async function evidenceTotals() {
   return { solved, ctfs, bloods, events: comps.size, podium };
 }
 
+/* ---- caching layer (see lib/cache.ts) ---- */
+export const createDomain = writes(createDomain_impl);
+export const updateDomain = writes(updateDomain_impl);
+export const deleteDomain = writes(deleteDomain_impl);
+export const setMemberDomains = writes(setMemberDomains_impl);
+export const listDomains = reader("listDomains", listDomains_impl, { cache: (o?: { publicOnly?: boolean }) => Boolean(o?.publicOnly) });
+export const memberCountByDomain = reader("memberCountByDomain", memberCountByDomain_impl, { cache: (o?: { publicOnly?: boolean }) => Boolean(o?.publicOnly) });
+export const listCompetitions = reader("listCompetitions", listCompetitions_impl, { cache: (publicOnly?: boolean) => Boolean(publicOnly) });
+export const evidenceTotals = reader("evidenceTotals", evidenceTotals_impl);

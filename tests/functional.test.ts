@@ -248,3 +248,26 @@ test("verify: finds a listed member by code and never an unlisted one", async ()
   const hidden = await call(R.verify.POST ?? R.verify.GET, "/api/verify?code=PG-HIDD-ENNN-XX", { method: R.verify.POST ? "POST" : "GET", body: R.verify.POST ? { code: "PG-HIDD-ENNN-XX" } : undefined });
   assert.equal((hidden.json as any).member ?? null, null);
 });
+
+test("ids: a counter that fell behind the data never overwrites existing records", async () => {
+  // Counters missing/behind (restore from backup, partial migration): documents 1..3 already exist.
+  addCompetition(1, { slug: "keep-1", name: "Keep 1", visible: true });
+  addCompetition(3, { slug: "keep-3", name: "Keep 3", visible: true });
+  addDomain(5, "kept");
+  addMember("PG-KEEP", { id: 7, handle: "kept-member", visible: true });
+  const c = await call(R.comps.POST, "/api/competitions", as({ method: "POST", body: { name: "Brand New", year: "2026", placement: "9" } }));
+  assert.equal(c.status, 201, c.text);
+  assert.equal((c.json!.competition as any).id, 4); // resynced past the highest existing id
+  assert.equal((fake.db.get("competitions/1") as any).name, "Keep 1");
+  assert.equal((fake.db.get("competitions/3") as any).name, "Keep 3");
+
+  const d = await call(R.domains.POST, "/api/domains", as({ method: "POST", body: { label: "Fresh" } }));
+  assert.notEqual((d.json!.domain as any).id, 5); // unique: a free id is fine, a taken one is not
+  assert.equal(fake.db.list("domains/").length, 2);
+  assert.equal((fake.db.get("domains/5") as any).slug, "kept");
+
+  const m = await call(R.members.POST, "/api/members", as({ method: "POST", body: { handle: "newbie", realName: "N" } }));
+  assert.notEqual((m.json!.member as any).id, 7);
+  assert.equal(fake.db.list("members/").filter((p: string) => p.split("/").length === 2).length, 2);
+  assert.equal((fake.db.get("members/PG-KEEP") as any).handle, "kept-member");
+});

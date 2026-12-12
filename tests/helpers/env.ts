@@ -62,6 +62,8 @@ export async function setupEnv() {
 export function resetFake() {
   fake.db.docs.clear();
   fake.db.queryLog.length = 0;
+  fake.db.stats.docReads = 0;
+  fake.db.stats.queries = 0;
   fake.auth.idTokens.clear();
   fake.auth.sessions.clear();
   fake.auth.revokedAfter.clear();

@@ -48,3 +48,6 @@ Tests: `npm test` (mocked, react-server condition) and `npm run test:render` (pa
 
 ## Phase 4 additions
 `tests/render/a11y.test.ts` (axe over jsdom, needs `axe-core`, `jsdom` dev deps; mocks `next/navigation` and `globals.css`). Heading levels: cards take `headingLevel={2}` when directly under the page h1. `.reveal` hidden state lives under `@media (scripting: enabled)` — do not reintroduce a bare `.reveal { opacity: 0 }`.
+
+## Phase 5 additions
+Public reads go through `reader()`/writes through `writes()` from `src/lib/cache.ts` (wrapped at the bottom of members/domains/competitions/competition-write/site). New write functions MUST be wrapped with `writes()` or call `invalidateCache()`, and new public read functions that take admin/unlisted variants must pass a `cache:` predicate. Ids: use `allocateId(counter, collectionRef)` + `.create()`, never `nextId` + `.set()`. Deployment: see DEPLOYMENT.md.

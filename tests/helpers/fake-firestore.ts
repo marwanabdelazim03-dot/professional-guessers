@@ -64,6 +64,8 @@ const cmp = (a: unknown, b: unknown) => {
 export class FakeFirestore {
   docs = new Map<string, Data>();
   /** Every query is recorded so tests can assert read volume / shape. */
+  /** Billing-relevant counters: one read per document returned (min 1 per query). */
+  stats = { docReads: 0, queries: 0 };
   queryLog: { path: string; group: boolean; filters: Filter[]; orders: Order[]; limit?: number }[] = [];
 
   settings() {}
@@ -134,6 +136,8 @@ class FakeDocRef {
     return `${this.parent}/${this.id}`;
   }
   async get() {
+    this.db.stats.docReads += 1;
+    this.db.stats.queries += 1;
     return new FakeSnap(this, this.db.docs.get(this.path));
   }
   async set(d: Data, opts?: { merge?: boolean }) {
@@ -288,6 +292,8 @@ class FakeQuery {
       const shown = this._select ? Object.fromEntries(this._select.filter((f) => f in data).map((f) => [f, data[f]])) : data;
       return new FakeSnap(ref, shown);
     });
+    this.db.stats.queries += 1;
+    this.db.stats.docReads += Math.max(1, rows.length);
     return { docs: rows, empty: rows.length === 0, size: rows.length };
   }
 }

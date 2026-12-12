@@ -1,7 +1,8 @@
 import "server-only";
+import { reader, writes } from "@/lib/cache";
 import type { Query } from "firebase-admin/firestore";
 import { firestore } from "@/lib/firebase/admin";
-import { C, MAX_LIST, fromSnap, nextId, nextIds, deleteCollection, revive } from "@/lib/firebase/store";
+import { C, MAX_LIST, allocateId, fromSnap, nextIds, deleteCollection, revive } from "@/lib/firebase/store";
 import type {
   Domain,
   Member,
@@ -64,7 +65,7 @@ async function loadMembers(opts?: {
   return rows;
 }
 
-export async function listMembers(opts?: {
+async function listMembers_impl(opts?: {
   status?: "active" | "retired";
   query?: string;
   includeHidden?: boolean;
@@ -92,7 +93,7 @@ function tagsFor(m: Pick<Member, "domainSlugs">, idx: Map<string, Domain>, inclu
 }
 
 /** Roster with domain tags attached (two reads total — no N+1). */
-export async function listMemberCards(opts?: {
+async function listMemberCards_impl(opts?: {
   status?: "active" | "retired";
   query?: string;
   includeHidden?: boolean;
@@ -106,7 +107,7 @@ export type MemberProfile = MemberWithDomains & {
   achievements: MemberAchievement[];
 };
 
-export async function getMemberProfile(code: string): Promise<MemberProfile | null> {
+async function getMemberProfile_impl(code: string): Promise<MemberProfile | null> {
   const member = await getMemberByCode(code);
   if (!member) return null;
   const ref = membersCol().doc(member.code);
@@ -149,12 +150,12 @@ export async function getMemberByHandle(handle: string): Promise<MemberView | nu
 export class DuplicateError extends Error {}
 
 /** Create a member; code and handle must both be unused. */
-export async function createMember(
+async function createMember_impl(
   data: Omit<Member, "id" | "createdAt">,
 ): Promise<MemberView> {
   await ensureSeeded();
   const db = firestore();
-  const id = await nextId("members");
+  const id = await allocateId("members", membersCol());
   const record: Member = { ...data, id, createdAt: new Date() };
   const ref = membersCol().doc(record.code);
   await db.runTransaction(async (tx) => {
@@ -165,7 +166,7 @@ export async function createMember(
   return toView(record);
 }
 
-export async function updateMember(
+async function updateMember_impl(
   code: string,
   patch: Partial<Member>,
 ): Promise<MemberView | null> {
@@ -182,7 +183,7 @@ export async function updateMember(
   return m ? toView(m) : null;
 }
 
-export async function deleteMember(code: string): Promise<boolean> {
+async function deleteMember_impl(code: string): Promise<boolean> {
   const ref = membersCol().doc(code);
   const snap = await ref.get();
   if (!snap.exists) return false;
@@ -214,15 +215,15 @@ async function replaceSub<T extends { sortOrder: number }>(
   await batch.commit();
 }
 
-export const replaceLinks = (
+export const replaceLinks = writes((
   member: Pick<Member, "code" | "id">,
   rows: Omit<MemberLink, "id" | "memberId">[],
-) => replaceSub<MemberLink>(member, "links", rows);
+) => replaceSub<MemberLink>(member, "links", rows));
 
-export const replaceAchievements = (
+export const replaceAchievements = writes((
   member: Pick<Member, "code" | "id">,
   rows: Omit<MemberAchievement, "id" | "memberId">[],
-) => replaceSub<MemberAchievement>(member, "achievements", rows);
+) => replaceSub<MemberAchievement>(member, "achievements", rows));
 
 /* ------------------------------ timeline ------------------------------ */
 
@@ -230,7 +231,7 @@ const timelineCol = () => firestore().collection(C.timeline);
 const byOrder = (a: TimelineEntry, b: TimelineEntry) => a.sortOrder - b.sortOrder || a.id - b.id;
 
 /** Only published + visible entries, in editor-controlled order. */
-export async function getTimeline(): Promise<TimelineEntry[]> {
+async function getTimeline_impl(): Promise<TimelineEntry[]> {
   await ensureSeeded();
   const snap = await timelineCol()
     .where("visible", "==", true)
@@ -247,17 +248,17 @@ export async function getAllTimeline(): Promise<TimelineEntry[]> {
   return snap.docs.map((d) => revive<TimelineEntry>(d.data())).sort(byOrder);
 }
 
-export async function createTimelineEntry(
+async function createTimelineEntry_impl(
   data: Omit<TimelineEntry, "id" | "createdAt" | "updatedAt">,
 ): Promise<TimelineEntry> {
-  const id = await nextId("timeline");
+  const id = await allocateId("timeline", timelineCol());
   const now = new Date();
   const entry: TimelineEntry = { ...data, id, createdAt: now, updatedAt: now };
-  await timelineCol().doc(String(id)).set(entry);
+  await timelineCol().doc(String(id)).create(entry);
   return entry;
 }
 
-export async function updateTimelineEntry(
+async function updateTimelineEntry_impl(
   id: number,
   patch: Partial<TimelineEntry>,
 ): Promise<TimelineEntry | null> {
@@ -267,7 +268,7 @@ export async function updateTimelineEntry(
   return fromSnap<TimelineEntry>(await ref.get());
 }
 
-export async function deleteTimelineEntry(id: number): Promise<boolean> {
+async function deleteTimelineEntry_impl(id: number): Promise<boolean> {
   const ref = timelineCol().doc(String(id));
   if (!(await ref.get()).exists) return false;
   await ref.delete();
@@ -277,7 +278,7 @@ export async function deleteTimelineEntry(id: number): Promise<boolean> {
 /* ------------------------------ aggregates ------------------------------ */
 
 /** Evidence counts per member, used by the credibility section. */
-export async function memberEvidence(): Promise<
+async function memberEvidence_impl(): Promise<
   Record<number, { achievements: number; links: number }>
 > {
   await ensureSeeded();
@@ -299,12 +300,12 @@ export async function memberEvidence(): Promise<
 }
 
 /** Official core competitive team. */
-export async function coreTeam(): Promise<MemberWithDomains[]> {
+async function coreTeam_impl(): Promise<MemberWithDomains[]> {
   const rows = await listMemberCards();
   return rows.filter((m) => m.coreTeam);
 }
 
-export async function rosterStats() {
+async function rosterStats_impl() {
   await ensureSeeded();
   const snap = await membersCol()
     .where("visible", "==", true)
@@ -327,3 +328,18 @@ export async function rosterStats() {
   }
   return { activeCount, retiredCount, flags, ctfs, firstBloods };
 }
+
+/* ---- caching layer (see lib/cache.ts) ---- */
+export const createMember = writes(createMember_impl);
+export const updateMember = writes(updateMember_impl);
+export const deleteMember = writes(deleteMember_impl);
+export const createTimelineEntry = writes(createTimelineEntry_impl);
+export const updateTimelineEntry = writes(updateTimelineEntry_impl);
+export const deleteTimelineEntry = writes(deleteTimelineEntry_impl);
+export const listMembers = reader("listMembers", listMembers_impl, { cache: (o?: { includeHidden?: boolean }) => !o?.includeHidden });
+export const listMemberCards = reader("listMemberCards", listMemberCards_impl, { cache: (o?: { includeHidden?: boolean }) => !o?.includeHidden });
+export const getMemberProfile = reader("getMemberProfile", getMemberProfile_impl, { cacheResult: (r) => r !== null });
+export const getTimeline = reader("getTimeline", getTimeline_impl);
+export const memberEvidence = reader("memberEvidence", memberEvidence_impl);
+export const coreTeam = reader("coreTeam", coreTeam_impl);
+export const rosterStats = reader("rosterStats", rosterStats_impl);
