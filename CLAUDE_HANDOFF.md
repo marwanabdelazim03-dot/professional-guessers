@@ -51,3 +51,6 @@ Tests: `npm test` (mocked, react-server condition) and `npm run test:render` (pa
 
 ## Phase 5 additions
 Public reads go through `reader()`/writes through `writes()` from `src/lib/cache.ts` (wrapped at the bottom of members/domains/competitions/competition-write/site). New write functions MUST be wrapped with `writes()` or call `invalidateCache()`, and new public read functions that take admin/unlisted variants must pass a `cache:` predicate. Ids: use `allocateId(counter, collectionRef)` + `.create()`, never `nextId` + `.set()`. Deployment: see DEPLOYMENT.md.
+
+## Final audit notes
+Search text (`q`) is applied after the cached roster read (`matchesQuery` in members.ts) — keep arbitrary user input out of cache keys. Do not add `app/loading.tsx` (statuses). Seed tests use `_resetSeedMemo()`. Open items live in FINAL_AUDIT.md §7; the first real Firebase deployment is the next milestone.

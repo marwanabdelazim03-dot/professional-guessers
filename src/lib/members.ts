@@ -43,7 +43,6 @@ const validCode = (code: string) => code.length > 0 && code.length <= 64 && !cod
  *  Firestore has no ILIKE, and the roster is capped at MAX_LIST documents. */
 async function loadMembers(opts?: {
   status?: "active" | "retired";
-  query?: string;
   includeHidden?: boolean;
 }): Promise<Member[]> {
   await ensureSeeded();
@@ -56,18 +55,11 @@ async function loadMembers(opts?: {
   }
   const snap = await q.limit(MAX_LIST).get();
   let rows = snap.docs.map((d) => revive<Member>(d.data()));
-  const needle = opts?.query?.trim().toLowerCase();
-  if (needle) {
-    rows = rows.filter((m) =>
-      [m.handle, m.realName, m.role, m.code].some((f) => f?.toLowerCase().includes(needle)),
-    );
-  }
   return rows;
 }
 
 async function listMembers_impl(opts?: {
   status?: "active" | "retired";
-  query?: string;
   includeHidden?: boolean;
 }): Promise<MemberView[]> {
   return (await loadMembers(opts)).map(toView);
@@ -95,7 +87,6 @@ function tagsFor(m: Pick<Member, "domainSlugs">, idx: Map<string, Domain>, inclu
 /** Roster with domain tags attached (two reads total — no N+1). */
 async function listMemberCards_impl(opts?: {
   status?: "active" | "retired";
-  query?: string;
   includeHidden?: boolean;
 }): Promise<MemberWithDomains[]> {
   const [rows, idx] = await Promise.all([loadMembers(opts), domainIndex()]);
@@ -336,8 +327,26 @@ export const deleteMember = writes(deleteMember_impl);
 export const createTimelineEntry = writes(createTimelineEntry_impl);
 export const updateTimelineEntry = writes(updateTimelineEntry_impl);
 export const deleteTimelineEntry = writes(deleteTimelineEntry_impl);
-export const listMembers = reader("listMembers", listMembers_impl, { cache: (o?: { includeHidden?: boolean }) => !o?.includeHidden });
-export const listMemberCards = reader("listMemberCards", listMemberCards_impl, { cache: (o?: { includeHidden?: boolean }) => !o?.includeHidden });
+type RosterOpts = { status?: "active" | "retired"; query?: string; includeHidden?: boolean };
+
+/** Free-text search runs in memory AFTER the (cached) roster read, so arbitrary `q` values can
+ *  neither multiply Firestore reads nor flood the cache. */
+function matchesQuery(m: { handle: string; realName: string; role: string; code: string }, query?: string) {
+  const needle = query?.trim().toLowerCase();
+  if (!needle) return true;
+  return [m.handle, m.realName, m.role, m.code].some((f) => f?.toLowerCase().includes(needle));
+}
+
+const listMembersBase = reader("listMembers", listMembers_impl, { cache: (o?: { includeHidden?: boolean }) => !o?.includeHidden });
+export async function listMembers(opts?: RosterOpts): Promise<MemberView[]> {
+  const { query, ...rest } = opts ?? {};
+  return (await listMembersBase(rest)).filter((m) => matchesQuery(m, query));
+}
+const listMemberCardsBase = reader("listMemberCards", listMemberCards_impl, { cache: (o?: { includeHidden?: boolean }) => !o?.includeHidden });
+export async function listMemberCards(opts?: RosterOpts): Promise<MemberWithDomains[]> {
+  const { query, ...rest } = opts ?? {};
+  return (await listMemberCardsBase(rest)).filter((m) => matchesQuery(m, query));
+}
 export const getMemberProfile = reader("getMemberProfile", getMemberProfile_impl, { cacheResult: (r) => r !== null });
 export const getTimeline = reader("getTimeline", getTimeline_impl);
 export const memberEvidence = reader("memberEvidence", memberEvidence_impl);

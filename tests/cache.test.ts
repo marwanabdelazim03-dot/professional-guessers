@@ -169,3 +169,18 @@ test("competition lists: public cache is invalidated by competition writes", asy
   assert.equal(c.status, 201, c.text);
   assert.equal(((await call(comps.GET, "/api/competitions")).json!.competitions as any[]).length, 2);
 });
+
+test("free-text search: works case-insensitively, and unique queries cost no extra reads nor cache entries", async () => {
+  addMember("PG-B", { id: 2, visible: true, handle: "Bravo", realName: "Bravo Two", role: "CRYPTO" });
+  const all = await membersApi.GET(new Request("http://localhost/api/members"));
+  assert.equal((await all.json()).members.length, 2);
+  assert.deepEqual((await lib.listMembers({ query: "BRAV" })).map((m: any) => m.handle), ["Bravo"]);
+  assert.deepEqual((await lib.listMembers({ query: "crypto" })).map((m: any) => m.handle), ["Bravo"]);
+  assert.equal((await lib.listMembers({ query: "zzz-none" })).length, 0);
+
+  const baseReads = reads();
+  const entries = cache.cacheStats().entries;
+  for (let i = 0; i < 50; i++) await call(membersApi.GET, `/api/members?q=attack-${i}`);
+  assert.equal(reads(), baseReads, "unique q values must not hit Firestore");
+  assert.equal(cache.cacheStats().entries, entries, "unique q values must not create cache entries");
+});

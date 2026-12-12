@@ -1,7 +1,7 @@
 # PROJECT_PROGRESS
 
 ## Current phase
-**PHASE 5 — Performance & production readiness: COMPLETE (TESTED OFFLINE / modelled). Real Firebase: NOT VERIFIED.** (Phase 1 text below is kept unchanged as history; later sections supersede its 'Remaining issues'.)
+**ALL PLANNED PHASES COMPLETE + FINAL AUDIT DONE (see FINAL_AUDIT.md). Everything TESTED OFFLINE; real Firebase NOT VERIFIED.** Corrections to earlier text: Phase 0 said '11 real competitions' (actual: 6); the Phase 3 `loading.tsx` was removed in the audit (it caused HTTP 200 on data failures). (Phase 1 text below is kept unchanged as history; later sections supersede its 'Remaining issues'.)
 Code, migration tooling, rules and indexes are done and tested offline. No Firebase credentials were available, so nothing has run against real Firestore / Auth / Storage. Per the master instructions this is **not** claimed as "fully operational" until the steps under *Required external configuration* are done and `npm run migrate:pg -- --apply` verifies clean.
 
 ## Phase 0 verification (done first)
@@ -130,3 +130,8 @@ Cold reads per page view **before → after**: `/` 1385→425 · `/competitions`
 tsc clean · lint 5 pre-existing · `test:all` 75 + 38 pass (incl. real-PostgreSQL migration test) · build OK · `npm audit --omit=dev` 12 advisories (SDK-internal, unreachable, documented; fix needs Node ≥ 24.12).
 ## Not verified
 Real latency/billing, real Firestore index behaviour (fake enforces `firestore.indexes.json` but is not Firestore), real-traffic cache hit rates, bundle size analysis beyond a successful build.
+
+
+---
+# FINAL AUDIT (start commit: a5b7947) — see FINAL_AUDIT.md
+Fixes made during the audit: seed port now tested end to end (6 competitions, idempotent, edits protected, migrated projects skipped; `_resetSeedMemo` test hook); member text search moved outside the cache key (no read/cache amplification via `?q=`); `loading.tsx` removed (HTTP statuses honest again; guard test); production smoke test of `next start` without Firebase. Final gate: tsc clean · lint 5 pre-existing · 81 + 39 tests pass · build OK.

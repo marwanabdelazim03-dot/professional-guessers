@@ -49,6 +49,12 @@ export function runSeed(): Promise<void> {
   return inFlight;
 }
 
+/** Test hook: forget the per-process "already seeded" memo. */
+export function _resetSeedMemo(): void {
+  inFlight = null;
+  done = false;
+}
+
 /** Kept for call-site compatibility: relations are seeded inside run(). */
 export async function seedMemberRelations(): Promise<void> {
   await ensureSeeded();

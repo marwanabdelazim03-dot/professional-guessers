@@ -154,3 +154,8 @@ test("every page except the home page declares its own metadata title and descri
   const layout = readFileSync("src/app/layout.tsx", "utf8");
   assert.match(layout, /default:\s*"Professional Guessers/); // fallback title for pages that do not set one
 });
+
+test("no root loading.tsx: it makes Next stream a 200 'LOADING…' shell before data resolves, so failures would return HTTP 200 instead of 500/404", async () => {
+  const { existsSync } = await import("node:fs");
+  assert.equal(existsSync("src/app/loading.tsx"), false);
+});
