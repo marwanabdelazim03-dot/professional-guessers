@@ -134,9 +134,6 @@ export function LoginPanel({
                 <span className="mono text-bone">NEXT_PUBLIC_FIREBASE_*</span> variables and
                 enable the Google provider in Firebase Authentication.
               </p>
-              {process.env.NODE_ENV !== "production" && (<Link href="/setup/firebase" className="mono mt-3 inline-block text-[9px] tracked text-blood hover:underline">
-                VIEW SETUP REQUIREMENTS →
-              </Link>)}
             </div>
           )}
 

@@ -6,6 +6,7 @@ import { setupEnv, resetFake, fake } from "./helpers/env";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 let seed: any;
 before(async () => {
+  process.env.PG_ADMIN_EMAILS = "admin1@example.com,admin2@example.com";
   await setupEnv();
   seed = await import("../src/db/seed");
 });
@@ -26,8 +27,8 @@ test("fresh project: seeds core team, domains, competitions + results, timeline,
   assert.ok(fake.db.has("siteSettings/team"));
   const allow = top("adminAllowlist");
   assert.ok(allow.length >= 2, "bootstrap admins");
-  assert.ok(allow.includes("adminAllowlist/marwanahmed2006.0@gmail.com"));
-  assert.ok(allow.includes("adminAllowlist/marwanabdelazim03@gmail.com"));
+  assert.ok(allow.includes("adminAllowlist/admin1@example.com"));
+  assert.ok(allow.includes("adminAllowlist/admin2@example.com"));
   assert.equal((fake.db.get("meta/seed") as any).version, 1);
   for (const c of ["members", "domains", "competitions"]) assert.ok((fake.db.get(`counters/${c}`) as any).next > 1, `counter ${c}`);
 });

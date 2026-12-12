@@ -72,10 +72,11 @@ export const DEFAULT_COMPETITIONS = [
 
 /** Verified administrator bootstrap list. Roles are granted server-side only,
  *  and only after Google reports the email as verified. */
-export const ADMIN_EMAILS = [
-  { email: "marwanahmed2006.0@gmail.com", note: "Team captain — Marwan Abdelazim" },
-  { email: "marwanabdelazim03@gmail.com", note: "Team captain — alternate account" },
-];
+export const ADMIN_EMAILS = (process.env.PG_ADMIN_EMAILS ?? "")
+  .split(",")
+  .map((e) => e.trim().toLowerCase())
+  .filter(Boolean)
+  .map((email) => ({ email, note: "Administrator" }));
 
 /** Official core team. No invented names, bios or statistics. */
 export const CORE_TEAM = [
